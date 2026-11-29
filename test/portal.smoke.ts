@@ -158,7 +158,8 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   const more = tabs.getByRole('link', { name: 'More Charts', exact: true });
   const names = await tabs.getByRole('link').allTextContents();
   const bodyTab = names.findIndex(name => name.trim() === 'Body');
-  assert.equal(names[bodyTab + 1].trim(), 'More Charts');
+  assert.equal(names[bodyTab - 1].trim(), 'More Charts');
+  assert.ok(bodyTab < names.findIndex(name => name.trim() === 'Scores'));
   await more.click();
   await page.waitForURL(url => url.pathname === endpoint);
   await page.getByRole('heading', { name: 'Body trends' }).waitFor();
@@ -214,6 +215,9 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
       }
     }
   }
+  await page.getByRole('navigation', { name: 'User sections' }).getByRole('link', { name: 'Scores', exact: true }).click();
+  await page.waitForURL(url => url.pathname === prefix + '/scores');
+  await page.getByRole('link', { name: 'Scores', exact: true }).and(page.locator('[aria-current="page"]')).waitFor();
   assert.deepEqual(errors, []);
   assert.ok(workoutRequests.some(url => url.searchParams.getAll('include').join(',') === 'zones,segments' && !url.searchParams.has('source_selection')));
   assert.ok(seriesRequests.some(url => url.searchParams.get('filter_by_priority') === 'true' && !url.searchParams.has('source_selection')));

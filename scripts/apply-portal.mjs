@@ -25,7 +25,7 @@ if (!flag) {
 }
 
 const tab = "\t{ slug: 'more-charts', label: 'More Charts', icon: ChartColumn },";
-const body = /^(\s*\{ slug: 'body', label: 'Body', icon: Scale \},)$/m;
+const body = /^[\t ]*\{ slug: 'body', label: 'Body', icon: Scale \},$/m;
 if (!body.test(tabs) || !tabs.includes("import ChartColumn from '@lucide/svelte/icons/chart-column';")) {
   throw new Error('The pinned Body tab anchor or chart icon was not found.');
 }
@@ -62,7 +62,9 @@ for (const name of ['open-wearables', 'personal-config', 'hevy']) {
 await cp(join(overlay, 'overlay/route'), route, { recursive: true });
 
 await extendLineChart(join(frontend, 'src/lib/components/charts/LineChart.svelte'));
-if (!tabs.includes(tab)) await writeFile(tabsFile, tabs.replace(body, '$1\n' + tab));
+// Keep the right side of Body free for the separate My scores overlay.
+const tabOrder = tabs.replace(tab + '\n', '').replace(body, tab + '\n$&');
+if (tabOrder !== tabs) await writeFile(tabsFile, tabOrder);
 const install = spawnSync(process.env.BUN_BIN || 'bun', ['install', '--frozen-lockfile'], { cwd: frontend, stdio: 'inherit' });
 if (install.error || install.status !== 0) throw new Error('Bun install failed. Rerun the overlay after dependencies are available.');
 await cp(join(overlay, 'LICENSE'), join(frontend, 'static/ow-more-charts-licenses.txt'));
