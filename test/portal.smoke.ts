@@ -188,6 +188,11 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   }
   await page.getByRole('link', { name: 'Personal pack', exact: true }).click();
   await page.locator('[data-chart="gym-top-set"] svg').first().waitFor();
+  assert.deepEqual(await page.locator('[data-chart]').evaluateAll(cards => cards.map(card => card.getAttribute('data-chart'))), [
+    'running-plan', 'long-run-cap', 'easy-pace', 'long-run-drift', 'resting-baseline', 'sdnn-baseline',
+    'weight-goals', 'body-fat', 'training-load', 'pre-run-sleep', 'race-predictions',
+    'gym-consistency', 'gym-top-set', 'vo2-max',
+  ]);
   await page.getByRole('link', { name: 'Projections', exact: true }).click();
   await page.getByRole('heading', { name: 'Weight goal' }).waitFor();
   await page.getByText('Estimated date', { exact: true }).waitFor();

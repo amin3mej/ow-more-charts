@@ -246,3 +246,36 @@ test('monthly steps stops the current month at the current date for a future fil
   assert.equal(rows[0].through, '2025-03-11');
   assert.equal(monthlySteps(data, { from: '2025-03-01', to: '2025-04-01', today: '2025-03-31', zone: 'UTC' })[0].partial, true);
 });
+
+test('unknown prior distances and zero prior distance do not produce a running cap', () => {
+  const data = fixture();
+  data.workouts.push({ ...run(-6, 3, 18, 130), distance_meters: null });
+  const weekly = chart('running-plan').transform(data, q);
+  assert.deepEqual(weekly.rows[0].values, [22, 22, null, null, null]);
+  assert.equal(weekly.status?.tone, 'neutral');
+  assert.equal(chart('long-run-cap').transform(data, q).rows[2].values[1], null);
+
+  data.workouts = [run(-7, 0, 15, 130), run(0, 8, 48, 130)];
+  assert.deepEqual(chart('running-plan').transform(data, q).rows[0].values, [8, 22, null, null, null]);
+});
+
+test('incomplete current distances and an ongoing Sunday withhold below-cap status', () => {
+  const data = fixture();
+  const sunday = { ...q, today: q.to };
+  assert.equal(chart('running-plan').transform(data, sunday).rows[0].values[4], null);
+  data.workouts.push({ ...run(1, 3, 18, 130), distance_meters: null });
+  const weekly = chart('running-plan').transform(data, q);
+  assert.equal(weekly.rows[0].values[0], 22);
+  assert.equal(weekly.rows[0].values[4], null);
+  assert.match(weekly.missing.join(' '), /Distance for/);
+});
+
+test('adjacent body-fat observations stay as individual plotted points', () => {
+  const data = fixture();
+  data.body = [0, 1].map(i => ({ timestamp: day(i) + 'T00:00:00Z', type: 'body_fat_percentage', value: 19 - i }));
+  const plot = chart('body-fat').transform(data, q);
+  const geometry = nativeGeometry(plot);
+  assert.equal(geometry.series[0].points.length, 2);
+  assert.deepEqual(geometry.detail.segments['Body fat'], []);
+  assert.ok(geometry.detail.markers.includes('Body fat'));
+});

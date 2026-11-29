@@ -1,4 +1,4 @@
-import { type Chart, type Plot } from '../chart.ts';
+import { number, type Chart, type Plot } from '../chart.ts';
 import { dates, shift } from '../data.ts';
 import { longRun, positive, runs, settings } from '../training.ts';
 
@@ -18,8 +18,9 @@ export default {
       .map(target => target.date).sort();
     const rows = dates(query).map(label => {
       const prior = history.filter(run => run.day >= shift(label, -21) && run.day < label)
-        .map(run => run.workout.distance_meters).filter(positive);
-      return { label, values: [daily.get(label) ?? null, prior.length ? Math.max(...prior) / 1000 * (1 + config.weeklyRampLimit) : null,
+        .map(run => number(run.workout.distance_meters));
+      const longest = prior.every((metres): metres is number => metres !== null && metres >= 0) ? Math.max(0, ...prior) : null;
+      return { label, values: [daily.get(label) ?? null, positive(longest) ? longest / 1000 * (1 + config.weeklyRampLimit) : null,
         targets.get(label) ?? null] };
     });
     rows.push(...upcoming.map(label => ({ label, values: [null, null, targets.get(label)!] })));

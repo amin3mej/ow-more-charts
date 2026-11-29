@@ -10,5 +10,8 @@ export default {
   showStats: true,
   order: 35,
   fetch: ['body'],
-  transform: (data, query) => dailyBody(data, query, 'body_fat_percentage', 'Body fat', '%'),
+  transform: (data, query) => ({
+    ...dailyBody(data, query, 'body_fat_percentage', 'Body fat', '%'),
+    pointColumns: [0],
+  }),
 } satisfies Chart;
