@@ -44,9 +44,13 @@ test('production demo in Chrome · layout, date controls, comparison and downloa
   await page.goto(origin);
   await page.getByRole('heading', { name: 'How am I doing?' }).waitFor();
   await page.getByText('Synthetic demo').waitFor();
-  await page.locator('[data-chart="coverage"] canvas').first().waitFor();
-  assert.equal(await page.locator('[data-chart]').count(), 21);
-  assert.equal(await page.locator('[data-chart]').filter({ has: page.locator('canvas') }).count(), 21);
+  await page.getByRole('heading', { name: 'Body trends' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Body', exact: true }).getAttribute('aria-current'), 'page');
+  const weight = page.locator('[data-chart="weight"]');
+  await weight.locator('canvas').first().waitFor();
+  assert.deepEqual(await weight.locator('.chart-stats dd').allTextContents().then(values => values.slice(-1)), ['7']);
+  await page.locator('[data-chart="body-fat"]').getByText('Missing in this range · Body fat').waitFor();
+  assert.equal(await page.locator('[data-chart]').count(), 9);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
 
   const screenshotDir = process.env.DEMO_SCREENSHOTS;
@@ -54,10 +58,19 @@ test('production demo in Chrome · layout, date controls, comparison and downloa
     await mkdir(screenshotDir, { recursive: true });
     await page.screenshot({ path: screenshotDir + '/desktop-light.png' });
     await page.getByRole('button', { name: 'Switch to dark theme' }).click();
-    await page.locator('[data-chart="steps"] canvas').waitFor();
+    await weight.locator('canvas').first().waitFor();
     await page.screenshot({ path: screenshotDir + '/desktop-dark.png' });
     await page.getByRole('button', { name: 'Switch to light theme' }).click();
   }
+
+  await page.getByRole('link', { name: 'All charts', exact: true }).click();
+  await page.locator('[data-chart="coverage"] canvas').first().waitFor();
+  assert.equal(await page.locator('[data-chart]').count(), 26);
+  assert.equal(await page.locator('[data-chart]').filter({ has: page.locator('canvas') }).count(), 25);
+  await page.goBack();
+  await page.getByRole('heading', { name: 'Body trends' }).waitFor();
+  await page.goForward();
+  await page.getByRole('heading', { name: 'All trends' }).waitFor();
 
   await page.getByRole('button', { name: '7D', exact: true }).click();
   await page.getByText('Jun 8 – Jun 14, 2026').waitFor();
@@ -104,10 +117,10 @@ test('production demo in Chrome · layout, date controls, comparison and downloa
 
   const phone = await browser.newPage({ viewport: { width: 390, height: 980 }, isMobile: true, hasTouch: true, colorScheme: 'light' });
   await phone.goto(origin);
-  await phone.locator('[data-chart="steps"] canvas').waitFor();
+  await phone.locator('[data-chart="weight"] canvas').first().waitFor();
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390);
   if (screenshotDir) await phone.screenshot({ path: screenshotDir + '/phone-light.png' });
   await phone.getByRole('button', { name: 'Switch to dark theme' }).click();
-  await phone.locator('[data-chart="steps"] canvas').waitFor();
+  await phone.locator('[data-chart="weight"] canvas').first().waitFor();
   if (screenshotDir) await phone.screenshot({ path: screenshotDir + '/phone-dark.png' });
 });

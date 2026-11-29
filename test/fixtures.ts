@@ -34,6 +34,12 @@ export function oneDevice(): Data {
   data.body = [
     { type: 'weight', timestamp: day + 'T00:00:00Z', value: 73.2 },
     { type: 'body_fat_percentage', timestamp: third + 'T00:00:00Z', value: 19 },
+    { type: 'height', timestamp: day + 'T00:00:00Z', value: 175 },
+    { type: 'body_mass_index', timestamp: day + 'T00:00:00Z', value: 23.9 },
+    { type: 'vo2_max', timestamp: third + 'T00:00:00+02:00', value: 42.1 },
+    { type: 'heart_rate_variability_sdnn', timestamp: day + 'T00:00:00Z', value: 36 },
+    { type: 'heart_rate_variability_sdnn', timestamp: shift(query.to, -1) + 'T23:00:00Z', zone_offset: '+01:00', value: 45 },
+    { type: 'respiratory_rate', timestamp: third + 'T00:00:00Z', value: 15 },
   ];
   return data;
 }

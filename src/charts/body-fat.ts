@@ -1,17 +1,14 @@
-import { daily, type Chart } from '../chart.ts';
+import { dailyBody, type Chart } from '../chart.ts';
 import { renderLine } from '../render.ts';
 
 export default {
   id: 'body-fat',
   title: 'Body fat',
-  description: 'Daily body fat percentage from compatible scales or devices.',
+  description: 'Body fat percentage recorded by a scale or another compatible source.',
   group: 'Body',
-  order: 140,
+  showStats: true,
+  order: 169,
   fetch: ['body'],
-  transform(data, query) {
-    const records = data.body.filter(row => row.type === 'body_fat_percentage')
-      .map(row => ({ date: new Date(row.timestamp).toISOString().slice(0, 10), value: row.value }));
-    return daily(records, query, [{ label: 'Body fat', read: row => row.value }], '%');
-  },
+  transform: (data, query) => dailyBody(data, query, 'body_fat_percentage', 'Body fat', '%'),
   render: renderLine,
 } satisfies Chart;

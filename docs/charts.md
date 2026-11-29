@@ -8,7 +8,7 @@ All endpoints below are GETs under `/api/v1/users/{user_id}`. The [pinned OpenAP
 | Recovery | `/summaries/recovery`. Uses the server's daily recovery summary. |
 | Sleep | `/summaries/sleep`. Uses the selected source and its reported wake date. |
 | Workouts | `/events/workouts?source_selection=per_session&include=zones`. Open Wearables removes lower-priority overlapping sessions according to its overlap rule, and the adapter removes repeat IDs. Equally ranked records may still overlap. |
-| Body | `/timeseries?resolution=1day&source_selection=per_period&types=weight&types=body_fat_percentage`. Uses the API's daily buckets and priority. |
+| Body | `/timeseries?resolution=1day&source_selection=per_period` with repeated `types` parameters for weight, body fat, height, BMI, VO₂ max, SDNN and respiratory rate. Uses the API's daily buckets and priority. |
 
 | Chart | Data and formula | Limits |
 | --- | --- | --- |
@@ -25,8 +25,13 @@ All endpoints below are GETs under `/api/v1/users/{user_id}`. The [pinned OpenAP
 | Weekly workout time | Workout `duration_seconds` ÷ 60, summed by local Monday-start week. | Only sessions starting in the range contribute. Edge weeks can be partial. |
 | Weekly workout distance | Workout `distance_meters` ÷ 1,000, summed by local Monday-start week. | Combines all workout kinds. Unreported distance stays missing and edge weeks can be partial. |
 | Workout heart rate zones | Workout `hr_zones.zones[].seconds` ÷ 60 by zone number and session, stacked. | Supported providers only. Different providers may define the same numbered zone differently. |
-| Body weight | Daily `weight` bucket in kg. | Uses the upstream bucket reduction and UTC date. |
+| Body weight | Daily `weight` bucket in kg. | Uses the upstream bucket value and calendar date. Days without readings stay blank. |
 | Body fat | Daily `body_fat_percentage` bucket in percent. | Scale or provider must report it. |
+| Height | Daily `height` bucket in cm. | A single reading remains visible on a long range. |
+| Body mass index | Daily `body_mass_index` bucket in kg/m². | Requires a recorded BMI value. The app performs no BMI calculation. |
+| VO₂ max | Daily `vo2_max` bucket in mL/kg/min. | Shows the estimate from the connected source where available. |
+| Heart rate variability (SDNN) | Daily `heart_rate_variability_sdnn` bucket in ms. | SDNN and RMSSD have separate charts. |
+| Respiratory rate | Daily `respiratory_rate` bucket in breaths/min. | Uses the daily time-series measure. Sleeping respiratory rate uses the sleep summary. |
 | Blood oxygen | Recovery `avg_spo2_percent`. | Uses the upstream daily summary. |
 | Sleeping respiratory rate | Sleep `avg_respiratory_rate` in breaths/min. | Reflects sleep-summary coverage. |
 | Steps by weekday | Mean activity `steps` across observed Mondays, Tuesdays, and so on. | Weekday follows the upstream daily label. No readings leaves a blank weekday. |
@@ -34,7 +39,9 @@ All endpoints below are GETs under `/api/v1/users/{user_id}`. The [pinned OpenAP
 | Step goal streak | Running count of consecutive observed days with at least 8,000 steps. | Starts at the selected or previous period boundary. A missing day is drawn blank and breaks the count. |
 | Data coverage calendar | Five presence flags for activity, sleep, recovery, workouts and body per date, summed for cell color. CSV includes all flags. | Coverage pertains to this dashboard's fields. Zero means no matching records in the loaded categories. A failed dataset is flagged on the card. |
 
-Date controls are inclusive. The comparison range is the same number of days immediately before the selected range. Daily charts align by elapsed day, week and month charts align by bucket order, weekdays align by weekday, and workout zones and coverage show separate panels. CSV always includes original labels for both periods. Day boundaries for daily summaries remain the upstream labels. Workout dates use the configured IANA zone, accounting for DST. A true zero stays zero and missing values stay blank.
+Date controls are inclusive. The comparison range is the same number of days immediately before the selected range. Daily charts align by elapsed day, week and month charts align by bucket order, weekdays align by weekday, and workout zones and coverage show separate panels. CSV always includes original labels for both periods. Day boundaries for daily summaries remain the upstream labels. Workout dates use the configured IANA zone, accounting for DST. Body time series use the bucket's recorded offset or timestamp date so a positive offset does not shift the reading to the previous UTC day. A true zero stays zero and missing values stay blank.
+
+The Body tiles use the latest recorded weight, height, body fat and BMI **within the selected range**. Vital cards summarize the latest, minimum and maximum daily values and the count of recorded days in that same range. The Apple Health SDK maps these composition metrics plus VO₂ max, SDNN and respiratory rate to the corresponding Open Wearables series. Presence depends on what was recorded, shared, and synced. [Pinned Apple SDK metric mapping](https://github.com/the-momentum/open-wearables/blob/bef97d6125d78e78be4b0858d4b3ddad1f296487/backend/app/constants/series_types/sdk/metric_types.py)
 
 ## Additional charts
 

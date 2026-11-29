@@ -33,9 +33,14 @@ export interface Workout {
   distance_meters: Maybe;
   hr_zones: { zones: { zone: number; seconds: number }[] } | null;
 }
-export type BodyType = 'weight' | 'body_fat_percentage';
+export const bodyTypes = [
+  'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'vo2_max',
+  'heart_rate_variability_sdnn', 'respiratory_rate',
+] as const;
+export type BodyType = typeof bodyTypes[number];
 export interface Body {
   timestamp: string;
+  zone_offset?: string | null;
   type: BodyType;
   value: number;
 }
@@ -84,12 +89,23 @@ export function localDay(timestamp: string | number, zone: string) {
   return formatter.format(typeof timestamp === 'number' ? timestamp : Date.parse(timestamp));
 }
 
+function offsetMinutes(offset: string | null | undefined) {
+  const parts = /^([+-])(\d\d):?(\d\d)$/.exec(offset ?? '');
+  if (!parts) return undefined;
+  return (Number(parts[2]) * 60 + Number(parts[3])) * (parts[1] === '-' ? -1 : 1);
+}
+
+export function bodyDay(row: Body) {
+  const minutes = offsetMinutes(row.zone_offset);
+  return minutes === undefined ? row.timestamp.slice(0, 10)
+    : new Date(Date.parse(row.timestamp) + minutes * 60_000).toISOString().slice(0, 10);
+}
+
 export function clockHour(timestamp: string | null, offset: string | null, zone: string): Maybe {
   if (!timestamp || !Number.isFinite(Date.parse(timestamp))) return null;
-  const parts = /^([+-])(\d\d):?(\d\d)$/.exec(offset ?? '');
-  if (parts) {
-    const minutes = (Number(parts[2]) * 60 + Number(parts[3])) * (parts[1] === '-' ? -1 : 1);
-    const adjusted = new Date(Date.parse(timestamp) + minutes * 60_000);
+  const offsetInMinutes = offsetMinutes(offset);
+  if (offsetInMinutes !== undefined) {
+    const adjusted = new Date(Date.parse(timestamp) + offsetInMinutes * 60_000);
     return adjusted.getUTCHours() + adjusted.getUTCMinutes() / 60;
   }
   const time = new Intl.DateTimeFormat('en-GB', {

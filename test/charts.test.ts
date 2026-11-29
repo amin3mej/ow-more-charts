@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import type { Chart, Row } from '../src/chart.ts';
+import { dailyStats, type Chart, type Row } from '../src/chart.ts';
 import { emptyData, shift } from '../src/data.ts';
 import { oneDevice, query } from './fixtures.ts';
 
@@ -30,13 +30,18 @@ const handChecked: Record<string, Row[]> = {
   ],
   weight: rows([[73.2], [null], [null], [null]]),
   'body-fat': rows([[null], [null], [19], [null]]),
+  height: rows([[175], [null], [null], [null]]),
+  bmi: rows([[23.9], [null], [null], [null]]),
+  'vo2-max': rows([[null], [null], [42.1], [null]]),
+  'hrv-sdnn': rows([[36], [null], [null], [45]]),
+  'respiratory-rate': rows([[null], [null], [15], [null]]),
   oxygen: rows([[97], [null], [98], [null]]),
   breathing: rows([[14], [null], [null], [null]]),
   weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
     .map((label, index) => ({ label, values: [[8000, 9000, null, 0, null, null, null][index]] })),
   'monthly-steps': [{ label: '2025-01', values: [17000 / 3] }],
   'steps-streak': rows([[1], [2], [null], [0]]),
-  coverage: rows([[5, 1, 1, 1, 1, 1], [1, 1, 0, 0, 0, 0], [4, 0, 1, 1, 1, 1], [1, 1, 0, 0, 0, 0]]),
+  coverage: rows([[5, 1, 1, 1, 1, 1], [1, 1, 0, 0, 0, 0], [4, 0, 1, 1, 1, 1], [2, 1, 0, 0, 0, 1]]),
 };
 
 test('every chart has a hand-checked fixture', () => {
@@ -83,4 +88,30 @@ test('workout weekly buckets retain a week with missing measurements', () => {
     { label: '2025-01-06', values: [5] }, { label: '2025-01-13', values: [null] },
     { label: '2025-01-20', values: [null] },
   ]);
+});
+
+
+test('daily stats ignore missing days and use the newest observed reading', () => {
+  const chart = definitions.find(chart => chart.id === 'hrv-sdnn')!;
+  assert.deepEqual(dailyStats(chart.transform(oneDevice(), query)), {
+    latest: { day: '2025-01-09', value: 45 }, low: 36, high: 45, days: 2,
+  });
+  assert.equal(dailyStats(chart.transform(emptyData(), query)), undefined);
+});
+
+test('a sparse trend keeps visible dots on long date ranges', () => {
+  const chart = definitions.find(chart => chart.id === 'weight')!;
+  const plot = chart.transform(oneDevice(), { ...query, from: shift(query.from, -90) });
+  const option = chart.render(plot, undefined, { ink: '#fff', muted: '#fff', grid: '#fff', background: '#000' });
+  const firstSeries = Array.isArray(option.series) ? option.series[0] : option.series;
+  assert.ok(firstSeries?.type === 'line' && firstSeries.showSymbol);
+});
+
+test('a device with RMSSD and weight cannot supply SDNN or BMI', () => {
+  const data = oneDevice();
+  data.body = data.body.filter(row => row.type === 'weight' || row.type === 'height');
+  for (const id of ['hrv-sdnn', 'bmi']) {
+    const chart = definitions.find(chart => chart.id === id)!;
+    assert.equal(chart.transform(data, query).missing.length, 1);
+  }
 });

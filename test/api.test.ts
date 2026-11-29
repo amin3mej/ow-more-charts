@@ -51,7 +51,10 @@ test('body and workouts use documented resolution, source selection and expansio
   assert.equal(body.parameters.get('end_time'), query.to);
   assert.equal(body.parameters.get('resolution'), '1day');
   assert.equal(body.parameters.get('source_selection'), 'per_period');
-  assert.deepEqual(body.parameters.getAll('types'), ['weight', 'body_fat_percentage']);
+  assert.deepEqual(body.parameters.getAll('types'), [
+    'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'vo2_max',
+    'heart_rate_variability_sdnn', 'respiratory_rate',
+  ]);
   const workouts = requestDetails('workouts', query);
   assert.equal(workouts.path, 'events/workouts');
   assert.equal(workouts.parameters.get('start_date'), '2025-01-05');
@@ -82,4 +85,14 @@ test('CSV preserves actual comparison dates and leaves missing values blank', ()
     { unit: 'min', names: ['Zone 2'], rows: [{ label: '2025-01-04', values: [2] }], missing: [] },
   );
   assert.equal(result, '"Period","Date or bucket","Zone 1","Zone 2"\r\n"Selected","2025-01-08",0,\r\n"Previous","2025-01-04",,2\r\n');
+});
+
+
+test('body series exposes only the requested metrics and chart fields', async () => {
+  const records = oneDevice().body;
+  const result = await getDataset(['body'], query, connection, async () => page([
+    ...records.map(row => ({ ...row, source: { device_id: 'synthetic-source' } })),
+    { type: 'heart_rate', timestamp: records[0].timestamp, value: 80 },
+  ]));
+  assert.deepEqual(result.data.body, records);
 });

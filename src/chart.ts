@@ -1,5 +1,5 @@
 import type { EChartsOption } from 'echarts';
-import { dates, shift, type Data, type Kind, type Maybe, type Query } from './data.ts';
+import { bodyDay, dates, shift, type BodyType, type Data, type Kind, type Maybe, type Query } from './data.ts';
 
 export interface Row {
   label: string;
@@ -22,11 +22,15 @@ export interface Plot {
 }
 export type Render = (plot: Plot, before: Plot | undefined, colors: Colors) => EChartsOption;
 export type Colors = { ink: string; muted: string; grid: string; background: string };
+export type ChartGroup = 'Activity' | 'Recovery' | 'Sleep' | 'Workouts' | 'Body' | 'Patterns';
+
 export interface Chart {
   id: string;
   title: string;
   description: string;
-  group: 'Activity' | 'Recovery' | 'Sleep' | 'Workouts' | 'Body' | 'Patterns';
+  group: ChartGroup;
+  alsoIn?: ChartGroup[];
+  showStats?: boolean;
   order: number;
   fetch: readonly Kind[];
   lookback?: number;
@@ -61,6 +65,19 @@ export function daily<T extends { date: string }>(
     rows, unit, names: columns.map(column => column.label),
     missing: columns.filter((_, i) => rows.every(row => row.values[i] === null)).map(column => column.label),
   };
+}
+
+export function dailyBody(data: Data, query: Query, type: BodyType, label: string, unit: string): Plot {
+  const records = data.body.filter(row => row.type === type)
+    .map(row => ({ date: bodyDay(row), value: row.value }));
+  return daily(records, query, [{ label, read: row => row.value }], unit);
+}
+
+export function dailyStats(plot: Plot) {
+  const observed = plot.rows.flatMap(row => row.values[0] == null ? [] : [{ day: row.label, value: row.values[0] }]);
+  if (!observed.length) return undefined;
+  const values = observed.map(row => row.value);
+  return { latest: observed[observed.length - 1], low: Math.min(...values), high: Math.max(...values), days: observed.length };
 }
 
 export function windowValues(map: Map<string, Maybe>, day: string, days: number) {

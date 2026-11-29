@@ -6,6 +6,8 @@ export default {
   title: 'Resting heart rate',
   description: 'Daily resting pulse from the recovery summary.',
   group: 'Recovery',
+  alsoIn: ['Body'],
+  showStats: true,
   order: 40,
   fetch: ['recovery'],
   transform: (data, query) => daily(data.recovery, query, [

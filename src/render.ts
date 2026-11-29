@@ -50,7 +50,7 @@ function timeline(kind: 'line' | 'bar'): Render {
           barMaxWidth: 25, data: values, itemStyle: { color } });
       } else {
         series.push({ name, type: 'line', data: values, connectNulls: false, symbol: 'circle',
-          showSymbol: prior || plot.rows.length <= 45, symbolSize: prior ? 3 : 4,
+          showSymbol: prior || values.filter(value => value != null).length <= 45, symbolSize: prior ? 3 : 4,
           lineStyle: { color, type: prior ? 'dashed' : 'solid', opacity: prior ? 0.7 : 1 },
           itemStyle: { color } });
       }

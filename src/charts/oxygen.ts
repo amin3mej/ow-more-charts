@@ -6,6 +6,8 @@ export default {
   title: 'Blood oxygen',
   description: 'Daily average oxygen saturation from recovery summaries.',
   group: 'Recovery',
+  alsoIn: ['Body'],
+  showStats: true,
   order: 160,
   fetch: ['recovery'],
   transform: (data, query) => daily(data.recovery, query, [

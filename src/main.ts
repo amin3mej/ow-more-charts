@@ -4,7 +4,7 @@ import { GridComponent, TooltipComponent, VisualMapComponent } from 'echarts/com
 import { CanvasRenderer } from 'echarts/renderers';
 import { charts } from './registry.ts';
 import { demoDataset, demoEnd } from './demo.ts';
-import { mean, number, type Chart, type Colors, type Plot } from './chart.ts';
+import { dailyStats, mean, number, type Chart, type Colors, type Plot } from './chart.ts';
 import { localDay, previous, shift, validRange, type Dataset, type Kind, type Query, type Range } from './data.ts';
 import { loadLayout, saveLayout } from './layout.ts';
 import { exportCsv, exportPng } from './exports.ts';
@@ -22,6 +22,9 @@ const icons = {
   steps: '<path d="M3 18v-4h6v-4h6V6h6"/>',
   heart: '<path d="M20.8 8.6c0 4-8.8 9-8.8 9s-8.8-5-8.8-9a4.4 4.4 0 0 1 8.8 0 4.4 4.4 0 0 1 8.8 0Z"/>',
   workout: '<path d="M4 9v6m3-9v12m10-12v12m3-9v6M7 12h10"/>',
+  scale: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0m-4 0 1.5-2"/>',
+  ruler: '<path d="m4 15 11-11 5 5-11 11zM13 6l2 2m-5 1 2 2m-5 1 2 2"/>',
+  percent: '<path d="m6 18 12-12"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
 };
 const icon = (name: keyof typeof icons) =>
@@ -45,29 +48,31 @@ app.innerHTML = `
 </div></header>
 <main class="shell">
   <section class="page-heading">
-    <div><h1>How am I doing?</h1><p>Explore your activity, sleep and recovery over time.</p></div>
-    <div class="date-context">${icon('calendar')}<span id="date-label"></span></div>
+    <div><h1>How am I doing?</h1><p id="profile"></p></div>
+    <button class="action" id="customize" type="button">${icon('sliders')} Customize</button>
   </section>
-  <section class="overview" id="overview" aria-label="Period at a glance"></section>
-  <section aria-labelledby="charts-title">
-    <div class="section-heading"><div><h2 id="charts-title">Your charts</h2><p id="chart-count"></p></div>
-      <button class="action" id="customize" type="button">${icon('sliders')} Customize</button>
+  <nav class="groups" id="groups" aria-label="Charts views"></nav>
+  <section class="controls" aria-label="Trend period">
+    <div class="period-label">
+      <span>Trend period</span>
+      <div class="date-context">${icon('calendar')}<span id="date-label"></span></div>
     </div>
-    <div class="controls">
-      <div id="ranges" class="segmented" role="group" aria-label="Date range">
+    <div id="ranges" class="segmented" role="group" aria-label="Date range">
         <button data-range="7" type="button">7D</button><button data-range="30" type="button">30D</button>
         <button data-range="90" type="button">90D</button><button data-range="365" type="button">1Y</button>
         <button data-range="custom" type="button">Custom</button>
       </div>
-      <label class="compare"><input type="checkbox" id="compare"> Compare previous period</label>
-    </div>
-    <form id="custom-dates" class="date-form" hidden>
-      <label>Start <input id="from" type="date" required></label>
-      <label>End <input id="to" type="date" required></label>
-      <button class="action" type="submit">Apply range</button>
-      <span id="range-error" role="alert"></span>
-    </form>
-    <div class="groups" id="groups" role="group" aria-label="Chart categories"></div>
+    <label class="compare"><input type="checkbox" id="compare"> Compare previous period</label>
+  </section>
+  <form id="custom-dates" class="date-form" hidden>
+    <label>Start <input id="from" type="date" required></label>
+    <label>End <input id="to" type="date" required></label>
+    <button class="action" type="submit">Apply range</button>
+    <span id="range-error" role="alert"></span>
+  </form>
+  <section class="overview" id="overview" aria-label="Period at a glance"></section>
+  <section aria-labelledby="charts-title">
+    <div class="section-heading"><h2 id="charts-title"></h2><p id="chart-count"></p></div>
     <p id="status" class="status" role="status"></p>
     <div id="cards" class="cards"></div>
   </section>
@@ -81,7 +86,9 @@ app.innerHTML = `
   <form method="dialog" class="dialog-bottom"><button class="action">Done</button></form>
 </dialog>`;
 
-const groups = ['All charts', 'Activity', 'Sleep', 'Recovery', 'Workouts', 'Body', 'Patterns'];
+const groups = ['Body', 'All charts', 'Activity', 'Sleep', 'Recovery', 'Workouts', 'Patterns'];
+const groupId = (label: string) => label.toLowerCase().replaceAll(' ', '-');
+const groupFromUrl = () => groups.find(name => groupId(name) === new URLSearchParams(location.search).get('view')) ?? groups[0];
 const chartById = new Map(charts.map(chart => [chart.id, chart]));
 const layout = loadLayout(charts.map(chart => chart.id));
 const dialog = byId<HTMLDialogElement>('layout-dialog');
@@ -89,7 +96,7 @@ const compare = byId<HTMLInputElement>('compare');
 const dateForm = byId<HTMLFormElement>('custom-dates');
 const status = byId('status');
 const cards = byId('cards');
-let group = groups[0];
+let group = groupFromUrl();
 let mode: 'demo' | 'live' = 'demo';
 let zone = 'UTC';
 let selection = '30';
@@ -109,15 +116,15 @@ function applyTheme() {
   theme.innerHTML = icon(dark ? 'sun' : 'moon');
   theme.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
   theme.setAttribute('aria-label', theme.title);
-  themeColors = dark
-    ? { background: '#151b26', ink: '#e8edf6', muted: '#a7b2c4', grid: '#303947' }
-    : { background: '#ffffff', ink: '#192b3d', muted: '#52677c', grid: '#e0e9ee' };
+  const themeStyle = getComputedStyle(document.documentElement);
+  const color = (token: string) => themeStyle.getPropertyValue(token).trim();
+  themeColors = { background: color('--surface'), ink: color('--ink'), muted: color('--muted'), grid: color('--border') };
 }
 applyTheme();
 
 function selectedCharts() {
   return layout.order.filter(id => !layout.hidden.includes(id)).map(id => chartById.get(id)!)
-    .filter(chart => group === groups[0] || chart.group === group);
+    .filter(chart => group === 'All charts' || chart.group === group || chart.alsoIn?.some(section => section === group));
 }
 
 function describeRange(period: Range) {
@@ -129,16 +136,46 @@ function describeRange(period: Range) {
 
 function header() {
   byId('mode').textContent = mode === 'demo' ? 'Synthetic demo' : 'Open Wearables';
+  byId('profile').textContent = 'Charts · ' + (mode === 'demo' ? 'Demo profile' : 'Configured Open Wearables profile');
+  byId('charts-title').textContent = group === 'Body' ? 'Body trends' : group === 'All charts' ? 'All trends' : group + ' trends';
   byId('date-label').textContent = describeRange(range);
   byId('timezone').textContent = 'Workout time zone · ' + zone;
   byId('chart-count').textContent = `${selectedCharts().length} of ${charts.length} charts`;
   byId('ranges').querySelectorAll<HTMLButtonElement>('button').forEach(button =>
     button.setAttribute('aria-pressed', String(button.dataset.range === selection)));
-  byId('groups').querySelectorAll<HTMLButtonElement>('button').forEach(button =>
-    button.setAttribute('aria-pressed', String(button.textContent === group)));
+  byId('groups').querySelectorAll('a').forEach(link => {
+    if (link.textContent === group) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
 }
 
-function overview() {
+interface MetricTile {
+  label: string;
+  value: string;
+  unit: string;
+  icon: keyof typeof icons;
+  detail: string;
+}
+
+const formatMeasure = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+
+function bodyMetrics(): MetricTile[] {
+  const composition = [
+    { id: 'weight', label: 'Weight', icon: 'scale' },
+    { id: 'height', label: 'Height', icon: 'ruler' },
+    { id: 'body-fat', label: 'Body fat', icon: 'percent' },
+    { id: 'bmi', label: 'BMI', icon: 'pulse' },
+  ] as const;
+  return composition.map(metric => {
+    const plot = dataset && chartById.get(metric.id)?.transform(dataset.data, { ...range, zone });
+    const latest = plot && dailyStats(plot)?.latest;
+    return { ...metric, unit: plot?.unit ?? '', value: latest ? formatMeasure.format(latest.value) : '—',
+      detail: latest ? 'Latest · ' + latest.day : dataset?.errors.body ? 'Could not load readings' :
+        dataset ? 'No reading in this period' : 'Loading…' };
+  });
+}
+
+function generalMetrics(): MetricTile[] {
   const dayInRange = (date: string) => date >= range.from && date <= range.to;
   const activity = dataset?.data.activity.filter(row => dayInRange(row.date)) ?? [];
   const sleep = dataset?.data.sleep.filter(row => dayInRange(row.date)) ?? [];
@@ -148,12 +185,16 @@ function overview() {
   const steps = mean(activity.map(row => number(row.steps)));
   const resting = mean(recovery.map(row => number(row.resting_heart_rate_bpm)));
   const format = (value: number | null) => value === null ? '—' : Math.round(value).toLocaleString();
-  const metrics = [
+  return [
     { label: 'Daily steps', value: format(steps), unit: 'steps', icon: 'steps', detail: 'Average / recorded day' },
     { label: 'Nightly sleep', value: minutes === null ? '—' : (minutes / 60).toFixed(1), unit: 'h', icon: 'moon', detail: 'Average main sleep' },
     { label: 'Resting heart rate', value: format(resting), unit: 'bpm', icon: 'heart', detail: 'Average / recorded day' },
     { label: 'Workouts', value: dataset && !dataset.errors.workouts ? String(workouts.length) : '—', unit: 'sessions', icon: 'workout', detail: 'Recorded in this period' },
-  ] as const;
+  ];
+}
+
+function overview() {
+  const metrics = group === 'Body' ? bodyMetrics() : generalMetrics();
   byId('overview').replaceChildren(...metrics.map(metric => {
     const card = element('article', 'metric');
     const title = element('div', 'metric-title');
@@ -227,6 +268,26 @@ function chartCard(chart: Chart, available: Dataset) {
     card.append(element('p', 'notice', 'Missing in previous period · ' + before.missing.join(', ')));
   }
 
+  if (chart.showStats) {
+    const readings = dailyStats(current);
+    if (readings) {
+      const stats = element('dl', 'chart-stats');
+      const values = [
+        ['Latest', formatMeasure.format(readings.latest.value)],
+        ['Low', formatMeasure.format(readings.low)],
+        ['High', formatMeasure.format(readings.high)],
+        ['Recorded days', String(readings.days)],
+      ];
+      for (const [label, value] of values) {
+        const item = element('div');
+        const measurement = element('dd', '', value);
+        if (label === 'Latest') measurement.title = readings.latest.day;
+        item.append(element('dt', '', label), measurement);
+        stats.append(item);
+      }
+      card.append(stats);
+    }
+  }
   const renderable = hasCurrent ? current : before!;
   const overlay = hasCurrent && hasPrior && current.comparison !== 'separate' ? before : undefined;
   const panel = element('div', 'plot-wrapper');
@@ -369,14 +430,22 @@ byId('customize').addEventListener('click', () => {
   dialog.showModal();
 });
 for (const name of groups) {
-  const button = element('button', '', name);
-  button.type = 'button';
-  button.addEventListener('click', () => {
+  const link = element('a', '', name);
+  link.href = '?view=' + groupId(name);
+  link.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (group === name) return;
+    history.pushState(null, '', link.href);
     group = name;
     render();
   });
-  byId('groups').append(button);
+  byId('groups').append(link);
 }
+window.addEventListener('popstate', () => {
+  group = groupFromUrl();
+  render();
+});
 byId('ranges').querySelectorAll<HTMLButtonElement>('button').forEach(button => {
   button.addEventListener('click', () => {
     selection = button.dataset.range!;

@@ -1,4 +1,4 @@
-import { emptyData, shift, type Data, type Dataset, type Kind, type Query, type Workout } from '../src/data.ts';
+import { bodyTypes, emptyData, shift, type Data, type Dataset, type Kind, type Query, type Workout } from '../src/data.ts';
 
 export interface Connection {
   base: string;
@@ -32,8 +32,7 @@ export function requestDetails(kind: Kind, query: Query) {
       const parameters = new URLSearchParams({
         start_time: from, end_time: to, resolution: '1day', source_selection: 'per_period', limit: '500',
       });
-      parameters.append('types', 'weight');
-      parameters.append('types', 'body_fat_percentage');
+      for (const type of bodyTypes) parameters.append('types', type);
       return { path: 'timeseries', parameters };
     }
   }
@@ -88,8 +87,9 @@ const project: { [K in Kind]: (rows: UpstreamData[K]) => Data[K] } = {
       start_time, duration_seconds, distance_meters,
       hr_zones: hr_zones ? { zones: hr_zones.zones.map(({ zone, seconds }) => ({ zone, seconds })) } : null,
     })),
-  body: rows => rows.filter(row => Number.isFinite(Date.parse(row.timestamp)))
-    .map(({ timestamp, type, value }) => ({ timestamp, type, value })),
+  body: rows => rows.filter(row => bodyTypes.includes(row.type) && Number.isFinite(Date.parse(row.timestamp)))
+    .map(({ timestamp, zone_offset, type, value }) =>
+      ({ timestamp, ...(zone_offset ? { zone_offset } : {}), type, value })),
 };
 
 export async function getDataset(

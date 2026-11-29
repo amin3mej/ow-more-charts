@@ -1,5 +1,5 @@
 import { number, type Chart } from '../chart.ts';
-import { dates, localDay } from '../data.ts';
+import { bodyDay, dates, localDay } from '../data.ts';
 import { renderHeat } from '../render.ts';
 
 export default {
@@ -18,7 +18,7 @@ export default {
         row.avg_respiratory_rate, ...Object.values(row.stages ?? {}))).map(row => row.date)),
       new Set(data.recovery.filter(row => hasNumber(row.avg_hrv_rmssd_ms, row.resting_heart_rate_bpm, row.avg_spo2_percent)).map(row => row.date)),
       new Set(data.workouts.map(row => localDay(row.start_time, query.zone))),
-      new Set(data.body.map(row => new Date(row.timestamp).toISOString().slice(0, 10))),
+      new Set(data.body.map(bodyDay)),
     ];
     const rows = dates(query).map(label => {
       const present = sets.map(set => Number(set.has(label)));

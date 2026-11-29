@@ -25,6 +25,10 @@ All user tabs are listed below, in portal order. Paths are relative to `/users/{
 
 The portal runs on SvelteKit 2, Svelte 5, TypeScript, and Bun. It draws charts with its own Svelte/SVG components and TypeScript geometry helpers. There is no third-party chart library in this snapshot. [Frontend README][frontend] · [Package manifest][manifest] · [Line chart][chart]
 
+### Body as the design reference
+
+The owner identified the portal's **Body** tab as a suitable reference for the companion. The pinned Body page combines composition figures, a trend-period control and per-source vital cards, with daily samples fetched through a portal route backed by `/timeseries`. The companion's **Charts** view opens on its own **Body** section and retains the composition and latest/low/high/day-count conventions. It uses dated axes, keeps a single visible point, and shows empty cards for unreported metrics. [Body route](https://github.com/the-momentum/open-wearables/blob/bef97d6125d78e78be4b0858d4b3ddad1f296487/frontend/src/routes/%28app%29/users/%5Bid%5D/body/%2Bpage.svelte) · [Daily samples handler](https://github.com/the-momentum/open-wearables/blob/bef97d6125d78e78be4b0858d4b3ddad1f296487/frontend/src/routes/%28app%29/users/%5Bid%5D/body/samples/%2Bserver.ts)
+
 ## REST API and auth
 
 - Use the versioned REST API from the companion app's server. The documented third-party auth is the `X-Open-Wearables-API-Key` header. The key can access every user in the deployment. Keep it server-side and enforce the companion app's user access there. The portal uses an HTTP-only developer session cookie and forwards Bearer JWTs server-side. The shared backend auth dependency accepts either a developer JWT or the API key on routes that use it. [API reference][api] · [Frontend README][frontend] · [Backend auth][auth]

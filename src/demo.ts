@@ -2,6 +2,7 @@ import { dates, emptyData, shift, type Dataset, type Query } from './data.ts';
 
 export const demoEnd = '2026-06-14';
 const demoStart = '2025-01-01';
+const weightStart = shift(demoEnd, -6);
 
 export function demoDataset(query: Query): Dataset {
   const data = emptyData();
@@ -40,13 +41,15 @@ export function demoDataset(query: Query): Dataset {
         hr_zones: index % 13 === 0 ? null : { zones: [0.14, 0.34, 0.30, 0.17, 0.05]
           .map((part, i) => ({ zone: i + 1, seconds: Math.round(part * duration) })) } });
     }
-    if (index % 3 === 0) {
-      const timestamp = date + 'T00:00:00Z';
-      const trend = Math.sin(index * 0.012);
-      data.body.push({ timestamp, type: 'weight', value: +(73.4 + 0.9 * trend + 0.6 * variation).toFixed(1) });
-      if (index % 6 === 0) data.body.push({ timestamp, type: 'body_fat_percentage',
-        value: +(19.4 + 0.7 * trend + 0.55 * variation).toFixed(1) });
+    const timestamp = date + 'T00:00:00Z';
+    if (date >= weightStart) {
+      data.body.push({ timestamp, type: 'weight', value: +(73.4 + 0.8 * variation).toFixed(1) });
     }
+    if (index % 40 === 0) data.body.push({ timestamp, type: 'height', value: 174 });
+    if (index % 11 === 0) data.body.push({ timestamp, type: 'body_mass_index', value: +(24.2 + 0.4 * variation).toFixed(1) });
+    if (index % 4 === 0) data.body.push({ timestamp, type: 'vo2_max', value: +(42 + 3 * variation + Math.sin(index * 0.04)).toFixed(1) });
+    if (index % 9 !== 0) data.body.push({ timestamp, type: 'heart_rate_variability_sdnn', value: +(42 + 11 * variation).toFixed(1) });
+    if (index % 8 !== 0) data.body.push({ timestamp, type: 'respiratory_rate', value: +(15.1 + 0.9 * variation).toFixed(1) });
   }
   return { data, errors: {} };
 }

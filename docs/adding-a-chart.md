@@ -2,7 +2,7 @@
 
 1. Create a kebab-case file under `src/charts/`. Use the template below and choose a unique ID. The registry discovers it automatically. The `order` value sets the default position for a new layout.
 2. Choose the dataset in `fetch` and list any extra trailing history as `lookback` in days. Shared fetching lives in the adapter. If your chart needs a new API field, verify the pinned OpenAPI and extend the adapter and synthetic fixture first.
-3. Return a unit, series names, ordered rows and the missing metrics. Keep unavailable values as `null` and preserve measured zeroes. Use the daily helper for date-aligned series. The dashboard passes the same transform the selected range and the prior range separately.
+3. Return a unit, series names, ordered rows and the missing metrics. Keep unavailable values as `null` and preserve measured zeroes. Use the daily helper for date-aligned series. For daily single-series cards, `showStats: true` adds latest, low, high and recorded days. Use `alsoIn: ['Body']` when a chart belongs to its primary group and to the Body view. The dashboard passes the same transform the selected range and the prior range separately.
 4. Pick `renderLine`, `renderBars`, `renderScatter` or `renderHeat` when it fits. A chart can also return its own ECharts option through `render`. Chart definitions contain no browser configuration or credentials.
 
 ```ts
