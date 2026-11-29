@@ -7,7 +7,7 @@ COPY src src/
 COPY server server/
 COPY overlay overlay/
 RUN mkdir /upstream \
-    && curl --fail --silent --show-error --location https://codeload.github.com/the-momentum/open-wearables/tar.gz/183e8cc4 -o /tmp/ow.tar.gz \
+    && curl --fail --silent --show-error --location https://codeload.github.com/the-momentum/open-wearables/tar.gz/183e8cc4f6de897dbd288c93d49a691f2cf721ae -o /tmp/ow.tar.gz \
     && tar -xzf /tmp/ow.tar.gz --strip-components=1 -C /upstream \
     && rm /tmp/ow.tar.gz \
     && bun scripts/apply-portal.mjs /upstream --archive

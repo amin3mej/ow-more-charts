@@ -7,7 +7,9 @@ node scripts/apply-portal.mjs /path/to/open-wearables
 OW_PORTAL_ROOT=/path/to/open-wearables npm run build
 ```
 
-Add `--archive` to the apply command for the pinned tarball. The overlay is idempotent. It inserts **More Charts** immediately before Body, registers `/users/{id}/more-charts`, and adds optional sparse-point, gap, range-band, flag, and export support to the existing native SVG primitive. Existing Body and Sleep chart calls use their original options. Apply the separate scores overlay to the same pinned source independently, then build that frontend once. With both installed, the order is **More Charts → Body → My scores → Scores**.
+Add `--archive` to the apply command for the pinned tarball. The overlay is idempotent. It inserts one tab entry immediately after **Body**, registers `/users/{id}/more-charts`, and adds optional sparse-point, gap, range-band, flag, and export support to the existing native SVG primitive. Existing routes stay in place, and Body and Sleep chart calls use their original options.
+
+For a combined frontend, apply the separate **My scores** overlay first, then run the More Charts apply command against the same pinned source before building. This puts the tabs in order **Body → More Charts → My scores → Scores**. If the scores overlay is applied later, rerun the More Charts apply command before rebuilding to restore adjacency to Body.
 
 **My scores** has its own backend sidecar and original formulas for today's sleep, recovery, and activity. It shows 30-day trends and component breakdowns. The stock **Scores** tab shows scores stored by Open Wearables and its providers.
 
@@ -40,7 +42,7 @@ Save the original frontend image tag or digest before switching. Check **More Ch
 ## Upgrade Open Wearables
 
 1. Check the add-on's compatibility pin before upgrading your deployment. This release supports OW **0.11.0 at 183e8cc4**. The apply script rejects checkouts at a different revision and archives with a different frontend version. Use `--archive` for the matching published archive.
-2. When a compatible add-on revision is available, start from its fresh pinned OW checkout or archive. Apply the overlay again. Apply any sibling overlay to the same source before a combined build. Carry over private settings and file mounts through your existing runtime configuration.
+2. When a compatible add-on revision is available, start from its fresh pinned OW checkout or archive. Apply any sibling overlay to the same source first, then apply More Charts and build. Carry over private settings and file mounts through your existing runtime configuration.
 3. Validate the merged Compose config and smoke-test the rebuilt frontend against a matching test backend. Follow upstream instructions for backend and database upgrades. Deploy the matching frontend using the Compose command above and check Body, More Charts, and Scores.
 4. To port the add-on to an unsupported release, inspect the new portal tab registry and line-chart interface, verify the API contracts, and update the pin in `scripts/apply-portal.mjs` and `Dockerfile`. Rerun the build and portal smoke test before switching versions.
 

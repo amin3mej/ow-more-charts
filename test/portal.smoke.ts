@@ -158,8 +158,11 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   const more = tabs.getByRole('link', { name: 'More Charts', exact: true });
   const names = await tabs.getByRole('link').allTextContents();
   const bodyTab = names.findIndex(name => name.trim() === 'Body');
-  assert.equal(names[bodyTab - 1].trim(), 'More Charts');
-  assert.ok(bodyTab < names.findIndex(name => name.trim() === 'Scores'));
+  const scoresTab = names.findIndex(name => name.trim() === 'Scores');
+  const myScoresTab = names.findIndex(name => name.trim() === 'My scores');
+  assert.equal(names[bodyTab + 1].trim(), 'More Charts');
+  assert.ok(scoresTab > bodyTab + 1);
+  if (myScoresTab !== -1) assert.ok(myScoresTab > bodyTab + 1 && myScoresTab < scoresTab);
   await more.click();
   await page.waitForURL(url => url.pathname === endpoint);
   await page.getByRole('heading', { name: 'Body trends' }).waitFor();

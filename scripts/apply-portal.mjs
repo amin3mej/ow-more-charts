@@ -5,7 +5,7 @@ import { extendLineChart } from './portal-line.mjs';
 import { fileURLToPath } from 'node:url';
 
 const overlay = fileURLToPath(new URL('../', import.meta.url));
-const pinned = '183e8cc4';
+const pinned = '183e8cc4f6de897dbd288c93d49a691f2cf721ae';
 const [location, flag] = process.argv.slice(2);
 if (!location || (flag && flag !== '--archive')) {
   throw new Error('Usage: node scripts/apply-portal.mjs OPEN_WEARABLES_ROOT [--archive]');
@@ -19,7 +19,7 @@ const pkg = JSON.parse(await readFile(packageFile, 'utf8'));
 if (pkg.version !== '0.11.0') throw new Error('Expected Open Wearables frontend 0.11.0.');
 if (!flag) {
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
-  if (revision.status !== 0 || !revision.stdout.startsWith(pinned)) {
+  if (revision.status !== 0 || revision.stdout.trim() !== pinned) {
     throw new Error(`Expected Open Wearables commit ${pinned}. Use --archive for the pinned source archive.`);
   }
 }
@@ -62,8 +62,8 @@ for (const name of ['open-wearables', 'personal-config', 'hevy']) {
 await cp(join(overlay, 'overlay/route'), route, { recursive: true });
 
 await extendLineChart(join(frontend, 'src/lib/components/charts/LineChart.svelte'));
-// Keep the right side of Body free for the separate My scores overlay.
-const tabOrder = tabs.replace(tab + '\n', '').replace(body, tab + '\n$&');
+// Apply after other overlays anchored on Body so More Charts stays adjacent.
+const tabOrder = tabs.replace(tab + '\n', '').replace(body, '$&\n' + tab);
 if (tabOrder !== tabs) await writeFile(tabsFile, tabOrder);
 const install = spawnSync(process.env.BUN_BIN || 'bun', ['install', '--frozen-lockfile'], { cwd: frontend, stdio: 'inherit' });
 if (install.error || install.status !== 0) throw new Error('Bun install failed. Rerun the overlay after dependencies are available.');
