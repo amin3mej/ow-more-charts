@@ -1,10 +1,10 @@
 # OW More Charts
 
-A standalone, MIT-licensed dashboard for exploring one user's Open Wearables data. It adds 26 charts for movement, sleep, recovery, workouts, body measurements and recording coverage. Each chart lives in one file. The dashboard includes light and dark themes, a phone layout, period comparison, a saved chart layout, and CSV and PNG exports.
+A standalone, MIT-licensed dashboard for exploring one user's Open Wearables data. It adds 27 charts for movement, sleep, recovery, workouts, body measurements and recording coverage. Each chart lives in one file. The dashboard includes light and dark themes, a phone layout, period comparison, a saved chart layout, and CSV and PNG exports.
 
 ## Where it fits
 
-The companion's **Charts** view opens on **Body**, inspired by the portal's composition tiles and vital cards. It adds dated axes, latest/low/high values, and the number of days with a reading. Select **All charts** to explore the full catalog, or bookmark `?view=body` to go straight to Body. The reviewed Open Wearables portal has a Body tab and no separate page titled “How am I doing?”. See [the upstream research](docs/upstream-portal.md) for the chart and API map.
+The companion's **Charts** view opens on **Body**, inspired by the portal's composition tiles and vital cards. Weight, body fat, lean mass, BMI, and height have dated axes, latest/low/high values, and recorded-day counts. Lean mass and BMI use their own recorded API series. Select **All charts** to explore the full catalog, or bookmark `?view=body` to go straight to Body. The reviewed Open Wearables portal has a Body tab and no separate page titled “How am I doing?”. See [the upstream research](docs/upstream-portal.md) for the chart and API map.
 
 Open Wearables supports Python backend extensions. The reviewed portal has no frontend registration hook and draws its own charts in Svelte and SVG. This project uses Apache ECharts for responsive visualizations and PNG export. Run it next to the portal and open its URL directly. No Open Wearables fork, portal rebuild, backend extension, or separate scores project is required.
 
@@ -18,7 +18,7 @@ npm run build
 npm start
 ```
 
-Open `http://127.0.0.1:4173`. Demo mode is the default and uses generated data held inside the app. Its preset ranges end on June 14, 2026. The demo includes seven days of weight and leaves body fat blank to show how sparse coverage looks.
+Open `http://127.0.0.1:4173`. Demo mode is the default and uses generated data held inside the app. Its preset ranges end on June 14, 2026. The demo includes sparse synthetic weight, body fat, lean mass, height, and BMI readings.
 
 | Desktop light | Desktop dark |
 | --- | --- |

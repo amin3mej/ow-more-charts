@@ -7,7 +7,7 @@ export default {
   description: 'Height measurements recorded in centimetres.',
   group: 'Body',
   showStats: true,
-  order: 167,
+  order: 38,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'height', 'Height', 'cm'),
   render: renderLine,

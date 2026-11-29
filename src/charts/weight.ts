@@ -7,7 +7,7 @@ export default {
   description: 'Daily weight in kilograms. Blank dates have no reading.',
   group: 'Body',
   showStats: true,
-  order: 130,
+  order: 34,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'weight', 'Body weight', 'kg'),
   render: renderLine,

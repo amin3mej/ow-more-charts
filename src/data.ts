@@ -34,7 +34,7 @@ export interface Workout {
   hr_zones: { zones: { zone: number; seconds: number }[] } | null;
 }
 export const bodyTypes = [
-  'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'vo2_max',
+  'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'lean_body_mass', 'vo2_max',
   'heart_rate_variability_sdnn', 'respiratory_rate',
 ] as const;
 export type BodyType = typeof bodyTypes[number];

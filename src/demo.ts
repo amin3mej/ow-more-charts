@@ -2,7 +2,7 @@ import { dates, emptyData, shift, type Dataset, type Query } from './data.ts';
 
 export const demoEnd = '2026-06-14';
 const demoStart = '2025-01-01';
-const weightStart = shift(demoEnd, -6);
+const frequentWeightStart = shift(demoEnd, -5);
 
 export function demoDataset(query: Query): Dataset {
   const data = emptyData();
@@ -42,8 +42,17 @@ export function demoDataset(query: Query): Dataset {
           .map((part, i) => ({ zone: i + 1, seconds: Math.round(part * duration) })) } });
     }
     const timestamp = date + 'T00:00:00Z';
-    if (date >= weightStart) {
-      data.body.push({ timestamp, type: 'weight', value: +(73.4 + 0.8 * variation).toFixed(1) });
+    if (date >= frequentWeightStart || index % 3 === 0) {
+      const weight = 73.6 + 0.6 * variation + 0.8 * Math.sin(index * 0.03);
+      data.body.push({ timestamp, type: 'weight', value: +weight.toFixed(1) });
+    }
+    if (index % 5 === 0) {
+      const fat = 19 + 1.1 * Math.cos(index * 0.02) + 0.8 * variation;
+      data.body.push({ timestamp, type: 'body_fat_percentage', value: +fat.toFixed(1) });
+    }
+    if (index % 13 === 0) {
+      const lean = 57.8 + 0.7 * Math.sin(index * 0.02) + 0.4 * variation;
+      data.body.push({ timestamp, type: 'lean_body_mass', value: +lean.toFixed(1) });
     }
     if (index % 40 === 0) data.body.push({ timestamp, type: 'height', value: 174 });
     if (index % 11 === 0) data.body.push({ timestamp, type: 'body_mass_index', value: +(24.2 + 0.4 * variation).toFixed(1) });

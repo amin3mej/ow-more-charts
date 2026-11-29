@@ -48,9 +48,13 @@ test('production demo in Chrome · layout, date controls, comparison and downloa
   assert.equal(await page.getByRole('link', { name: 'Body', exact: true }).getAttribute('aria-current'), 'page');
   const weight = page.locator('[data-chart="weight"]');
   await weight.locator('canvas').first().waitFor();
-  assert.deepEqual(await weight.locator('.chart-stats dd').allTextContents().then(values => values.slice(-1)), ['7']);
-  await page.locator('[data-chart="body-fat"]').getByText('Missing in this range · Body fat').waitFor();
-  assert.equal(await page.locator('[data-chart]').count(), 9);
+  assert.equal(await weight.locator('.chart-stats dd').last().textContent(), '14');
+  const fat = page.locator('[data-chart="body-fat"]');
+  const lean = page.locator('[data-chart="lean-mass"]');
+  await fat.locator('canvas').first().waitFor();
+  assert.equal(await fat.locator('.chart-stats dd').last().textContent(), '6');
+  assert.equal(await lean.locator('.chart-stats dd').last().textContent(), '2');
+  assert.equal(await page.locator('[data-chart]').count(), 10);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1440);
 
   const screenshotDir = process.env.DEMO_SCREENSHOTS;
@@ -63,10 +67,20 @@ test('production demo in Chrome · layout, date controls, comparison and downloa
     await page.getByRole('button', { name: 'Switch to light theme' }).click();
   }
 
+  const [bodyDownload] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Export Body fat as CSV' }).click(),
+  ]);
+  const bodyCsv = await readFile((await bodyDownload.path())!, 'utf8');
+  assert.match(bodyCsv, /"Selected","2026-05-16",\d+(?:\.\d+)?\r\n/);
+  assert.match(bodyCsv, /"Selected","2026-05-17",\r\n/);
+  await page.getByRole('button', { name: '7D', exact: true }).click();
+  await lean.getByText('Missing in this range · Lean body mass').waitFor();
+  await page.getByRole('button', { name: '30D', exact: true }).click();
+
   await page.getByRole('link', { name: 'All charts', exact: true }).click();
   await page.locator('[data-chart="coverage"] canvas').first().waitFor();
-  assert.equal(await page.locator('[data-chart]').count(), 26);
-  assert.equal(await page.locator('[data-chart]').filter({ has: page.locator('canvas') }).count(), 25);
+  assert.equal(await page.locator('[data-chart]').count(), 27);
+  assert.equal(await page.locator('[data-chart]').filter({ has: page.locator('canvas') }).count(), 27);
   await page.goBack();
   await page.getByRole('heading', { name: 'Body trends' }).waitFor();
   await page.goForward();

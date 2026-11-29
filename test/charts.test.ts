@@ -30,6 +30,7 @@ const handChecked: Record<string, Row[]> = {
   ],
   weight: rows([[73.2], [null], [null], [null]]),
   'body-fat': rows([[null], [null], [19], [null]]),
+  'lean-mass': rows([[null], [null], [56.8], [null]]),
   height: rows([[175], [null], [null], [null]]),
   bmi: rows([[23.9], [null], [null], [null]]),
   'vo2-max': rows([[null], [null], [42.1], [null]]),
@@ -114,4 +115,13 @@ test('a device with RMSSD and weight cannot supply SDNN or BMI', () => {
     const chart = definitions.find(chart => chart.id === id)!;
     assert.equal(chart.transform(data, query).missing.length, 1);
   }
+});
+
+
+test('weight and body-fat readings do not supply unreported lean mass', () => {
+  const data = oneDevice();
+  data.body = data.body.filter(row => row.type !== 'lean_body_mass');
+  const plot = definitions.find(chart => chart.id === 'lean-mass')!.transform(data, query);
+  assert.deepEqual(plot.missing, ['Lean body mass']);
+  assert.ok(plot.rows.every(row => row.values[0] === null));
 });

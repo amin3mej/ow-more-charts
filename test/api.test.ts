@@ -52,7 +52,7 @@ test('body and workouts use documented resolution, source selection and expansio
   assert.equal(body.parameters.get('resolution'), '1day');
   assert.equal(body.parameters.get('source_selection'), 'per_period');
   assert.deepEqual(body.parameters.getAll('types'), [
-    'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'vo2_max',
+    'weight', 'body_fat_percentage', 'height', 'body_mass_index', 'lean_body_mass', 'vo2_max',
     'heart_rate_variability_sdnn', 'respiratory_rate',
   ]);
   const workouts = requestDetails('workouts', query);

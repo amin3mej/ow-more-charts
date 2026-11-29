@@ -7,7 +7,7 @@ export default {
   description: 'Body fat percentage recorded by a scale or another compatible source.',
   group: 'Body',
   showStats: true,
-  order: 169,
+  order: 35,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'body_fat_percentage', 'Body fat', '%'),
   render: renderLine,
