@@ -1,26 +1,21 @@
-import { mean, number, type Chart } from '../chart.ts';
-import { dates } from '../data.ts';
-import { renderBars } from '../render.ts';
+import type { Chart } from '../chart.ts';
+import { monthlySteps } from '../monthly-steps.ts';
 
 export default {
   id: 'monthly-steps',
-  title: 'Steps by month',
-  description: 'Average daily steps in each month. Unrecorded days are excluded.',
+  title: 'Mean daily steps by month',
+  description: 'Calendar-month means over recorded days. Partial months compare with the same dates of the prior month.',
   group: 'Patterns',
+  alsoIn: ['Activity'],
   order: 190,
   fetch: ['activity'],
+  lookback: 62,
   transform(data, query) {
-    const months = new Map<string, (number | null)[]>();
-    for (const date of dates(query)) {
-      const month = date.slice(0, 7);
-      if (!months.has(month)) months.set(month, []);
-    }
-    for (const row of data.activity) {
-      if (row.date >= query.from && row.date <= query.to) months.get(row.date.slice(0, 7))?.push(number(row.steps));
-    }
-    const rows = [...months].map(([label, values]) => ({ label, values: [mean(values)] }));
-    return { unit: 'steps/day', names: ['Average steps'], rows, zero: true,
-      missing: rows.every(row => row.values[0] === null) ? ['Daily steps'] : [] };
+    const rows = monthlySteps(data, query).map(row => ({
+      label: row.month, values: [row.avg, row.priorAvg, row.change, row.count],
+    }));
+    return { unit: 'steps/day', names: ['Mean daily steps', 'Prior comparable mean', 'MoM (%)', 'Recorded days'],
+      hiddenColumns: [2, 3], rows, zero: true,
+      missing: rows.some(row => row.values[0] !== null) ? [] : ['Daily steps'] };
   },
-  render: renderBars,
 } satisfies Chart;

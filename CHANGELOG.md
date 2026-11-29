@@ -2,8 +2,7 @@
 
 ## 0.1.0
 
-- Shipped 27 independently registered charts, with a Body-first tab layout inspired by the Open Wearables Body view.
-- Added recorded lean body mass, height, BMI, VO₂ max, SDNN and daily respiratory-rate trends, plus body-composition tiles and vital-card summaries.
-- Preserved source calendar dates for daily body buckets and visible points on sparse trends.
-- Added a synthetic demo, server-side Open Wearables REST reads, period comparison, saved chart layout, two themes, and PNG/CSV exports.
-- Added transform and adapter tests, a Chrome demo smoke test, Docker packaging, and chart documentation.
+- Added a native More Charts user tab for Open Wearables 0.11.0, using its design system and SVG chart primitives.
+- Shipped 45 charts covering body, activity, sleep, recovery, workouts and coaching metrics.
+- Added a half-marathon view with six status cards, monthly steps with MoM and partial-month handling, and robust target projections.
+- Added private per-user settings, an optional local Hevy workout source, chart organization, CSV and PNG export, and synthetic portal checks.

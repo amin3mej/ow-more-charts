@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import type { Chart } from '../src/chart.ts';
+import { emptyData, shift, type Query, type Workout } from '../src/data.ts';
+import { monthlySteps } from '../src/monthly-steps.ts';
+import { nativeGeometry } from '../src/native-geometry.ts';
+import { defaultPersonal, type Goal } from '../src/personal-config.ts';
+import { fitProjection, projectionPlot } from '../src/projections.ts';
+import { drift } from '../src/training.ts';
+import { parseHevy } from '../server/hevy.ts';
+import { parsePersonal } from '../server/personal-config.ts';
+import { oneDevice, query as original } from './fixtures.ts';
+
+const definitions = await Promise.all(readdirSync(new URL('../src/charts/', import.meta.url)).filter(file => file.endsWith('.ts'))
+  .map(async file => (await import(new URL('../src/charts/' + file, import.meta.url).href)).default as Chart));
+const chart = (id: string) => definitions.find(item => item.id === id)!;
+const start = original.from;
+const day = (i: number) => shift(start, i);
+const q: Query = { ...original, to: day(6), zone: 'UTC', personal: { ...defaultPersonal,
+  weeklyPlan: [{ date: start, km: 22 }], longRunTargets: [{ date: day(2), km: 16 }],
+  maxHrBpm: 180, resultDates: [day(2)], weightGoalsKg: [70],
+} };
+const near = (actual: number | null | undefined, expected: number) => {
+  assert.ok(typeof actual === 'number' && Math.abs(actual - expected) < 1e-7, `${actual} differs from ${expected}`);
+};
+
+function run(i: number, km: number, minutes: number, hr: number): Workout {
+  const start_time = day(i) + 'T08:00:00Z';
+  return { type: 'running', start_time, end_time: new Date(Date.parse(start_time) + minutes * 60000).toISOString(),
+    duration_seconds: minutes * 60, distance_meters: km * 1000, avg_heart_rate_bpm: hr,
+    hr_zones: { zones: [{ zone: 2, seconds: minutes * 30 }] } };
+}
+function fixture() {
+  const data = oneDevice();
+  const long = run(2, 14, 70, 139);
+  long.laps = [0, 1].map(i => ({ start_time: new Date(Date.parse(long.start_time) + i * 35 * 60000).toISOString(),
+    elapsed_seconds: 2100, distance_meters: 7000, avg_heart_rate: 140 + i * 4 }));
+  data.workouts = [run(-7, 20, 60, 130), run(0, 8, 48, 130), long];
+  const firstSleep = data.sleep[0];
+  data.sleep = Array.from({ length: 35 }, (_, i) => ({
+    ...firstSleep, date: day(i - 28), start_time: day(i - 29) + 'T23:00:00Z', zone_offset: '+00:00',
+    duration_minutes: i === 29 ? 480 : i === 30 ? 360 : 420,
+    avg_respiratory_rate: i === 34 ? 17 : 14, avg_spo2_percent: i === 34 ? 92 : 96,
+  }));
+  data.recovery = Array.from({ length: 35 }, (_, i) => ({ date: day(i - 28), resting_heart_rate_bpm: i === 34 ? 65 : 60,
+    avg_hrv_rmssd_ms: null, avg_spo2_percent: null }));
+  data.body = data.body.filter(row => !['heart_rate_variability_sdnn', 'weight'].includes(row.type));
+  data.body.push(...Array.from({ length: 35 }, (_, i) => ({
+    timestamp: day(i - 28) + 'T00:00:00Z', type: 'heart_rate_variability_sdnn' as const, value: i < 28 ? 50 : 45,
+  })));
+  data.body.push(...Array.from({ length: 7 }, (_, i) => ({
+    timestamp: day(i * 2 - 12) + 'T00:00:00Z', type: 'weight' as const, value: 80 - i,
+  })));
+  data.gym = [{ date: day(2), sets: [{ lift: 'Row', kg: 30, reps: 6 }, { lift: 'Row', kg: 32, reps: 5 }] }];
+  return data;
+}
+
+const checked: Record<string, () => void> = {
+  'running-plan': () => {
+    const plot = chart('running-plan').transform(fixture(), q);
+    assert.deepEqual(plot.rows[0].values.slice(0, 3), [22, 22, 22]);
+    near(plot.rows[0].values[3], 10);
+    assert.equal(plot.rows[0].values[4], 0);
+    assert.equal(plot.status?.tone, 'green');
+  },
+  'long-run-cap': () => {
+    const plot = chart('long-run-cap').transform(fixture(), q);
+    assert.deepEqual(plot.rows[2].values, [14, 22, 16]);
+    assert.equal(plot.status?.tone, 'amber');
+  },
+  'easy-pace': () => {
+    const plot = chart('easy-pace').transform(fixture(), q);
+    assert.deepEqual(plot.rows[0].values, [360, 270]);
+    assert.deepEqual(plot.rows[2].values, [300, 300]);
+  },
+  'long-run-drift': () => near(chart('long-run-drift').transform(fixture(), q).rows[2].values[0], (144 / 140 - 1) * 100),
+  'resting-baseline': () => {
+    const plot = chart('resting-baseline').transform(fixture(), q);
+    assert.deepEqual(plot.rows.at(-1)?.values, [65, 60, 65, 1]);
+    assert.equal(plot.status?.tone, 'red');
+  },
+  'sdnn-baseline': () => assert.deepEqual(chart('sdnn-baseline').transform(fixture(), q).rows.at(-1)?.values, [45, 50, 50]),
+  'weight-goals': () => {
+    const plot = chart('weight-goals').transform(fixture(), q);
+    assert.deepEqual(plot.rows[0].values, [74, 77]);
+    assert.deepEqual(plot.rows[1].values, [null, null]);
+    assert.equal(plot.guides?.[0].value, 70);
+  },
+  'training-load': () => near(chart('training-load').transform(fixture(), q).rows.at(-1)?.values[0],
+    4 * (48 * 130 + 70 * 139) / (60 * 130 + 48 * 130 + 70 * 139)),
+  'pre-run-sleep': () => assert.deepEqual(chart('pre-run-sleep').transform(fixture(), q).rows, [{ label: day(2), values: [8, 6] }]),
+  'race-predictions': () => {
+    const row = chart('race-predictions').transform(fixture(), q).rows[0];
+    assert.equal(row.values[0], 70);
+    near(row.values[1], 70 * (21097.5 / 14000) ** 1.06);
+    near(row.values[3], 70 * (50000 / 14000) ** 1.06);
+  },
+  'gym-consistency': () => assert.deepEqual(chart('gym-consistency').transform(fixture(), q).rows[0].values, [1]),
+  'gym-top-set': () => assert.deepEqual(chart('gym-top-set').transform(fixture(), q).rows[2].values, [180]),
+  'bedtime-variability': () => near(chart('bedtime-variability').transform(fixture(), q).rows.at(-1)?.values[0], 0),
+  'weekly-active': () => assert.deepEqual(chart('weekly-active').transform(fixture(), q).rows[0].values, [90]),
+  'zone-two': () => assert.deepEqual(chart('zone-two').transform(fixture(), q).rows[0].values, [59]),
+  'weekly-types': () => assert.deepEqual(chart('weekly-types').transform(fixture(), q).rows[0].values, [2]),
+  'overnight-oxygen': () => assert.deepEqual(chart('overnight-oxygen').transform(fixture(), q).rows.at(-1)?.values, [92, 96, 94, 1]),
+  'overnight-breathing': () => assert.deepEqual(chart('overnight-breathing').transform(fixture(), q).rows.at(-1)?.values, [17, 14, 16, 1]),
+};
+
+test('each new chart has a hand-checked transform fixture', () => {
+  assert.deepEqual(definitions.filter(item => item.order >= 300).map(item => item.id).sort(), Object.keys(checked).sort());
+});
+for (const [id, verify] of Object.entries(checked)) {
+  test(id + ' · hand-checked formula', verify);
+  test(id + ' · empty source', () => {
+    const plot = chart(id).transform(emptyData(), q);
+    assert.ok(plot.missing.length);
+    assert.ok(plot.rows.every(row => row.values[0] == null));
+  });
+}
+
+test('drift withholds a split with a crossing lap, pace change or gap', () => {
+  const workout = fixture().workouts[2];
+  near(drift(workout, 0.05), 144 / 140 - 1);
+  assert.equal(drift({ ...workout, laps: [{ ...workout.laps![0], elapsed_seconds: 2400 }, workout.laps![1]] }, 0.05), null);
+  assert.equal(drift({ ...workout, laps: [workout.laps![0], { ...workout.laps![1], distance_meters: 6000 }] }, 0.05), null);
+  assert.equal(drift({ ...workout, laps: [workout.laps![0], { ...workout.laps![1], start_time: day(2) + 'T08:36:00Z' }] }, 0.05), null);
+});
+
+test('an ambiguous race date and an unset max HR withhold estimates', () => {
+  const data = fixture();
+  data.workouts.push(run(2, 3, 15, 144));
+  assert.deepEqual(chart('race-predictions').transform(data, q).rows, []);
+  assert.ok(chart('training-load').transform(data, { ...q, personal: defaultPersonal }).missing.includes('Configured max HR'));
+});
+
+test('baseline history and sparse values remain distinct on the native timeline', () => {
+  const plot = chart('weight-goals').transform(fixture(), q);
+  const geometry = nativeGeometry(plot);
+  assert.equal(geometry.series[0].points.length, 1);
+  assert.deepEqual(geometry.detail.segments.Weight, []);
+  assert.ok(geometry.detail.markers.includes('Weight'));
+  assert.equal(geometry.series[0].points[0].at, Date.parse(start));
+});
+
+test('partial monthly steps uses matched calendar cutoffs and real recorded days', () => {
+  const data = emptyData();
+  data.activity = [['2025-02-01', 5], ['2025-02-02', 15], ['2025-02-20', 500],
+    ['2025-03-01', 0], ['2025-03-02', 30], ['2025-03-03', null]].map(([date, steps]) =>
+    ({ date: String(date), steps: steps as number | null, active_minutes: null, active_calories_kcal: null }));
+  assert.deepEqual(monthlySteps(data, { from: '2025-03-02', to: '2025-03-03', zone: 'UTC' }),
+    [{ month: '2025-03', through: '2025-03-03', partial: true, count: 2, avg: 15, priorAvg: 10, change: 50 }]);
+});
+
+test('4/8/12-week robust fits resist an outlier and compute directed weekly rate', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ date: day(i * 7 - 77), value: 81 - i }));
+  rows.splice(6, 1, { date: rows[6].date, value: 180 });
+  const goal: Goal = { metric: 'weight', target: 64, by: day(28), direction: 'at-most' };
+  for (const span of [4, 8, 12] as const) {
+    const fit = fitProjection(rows, day(0), goal, span)!;
+    near(fit.slope, -1);
+    near(fit.needed, -1.5);
+    near(fit.due?.center, 66);
+    assert.ok(fit.due!.low <= fit.due!.center && fit.due!.high >= fit.due!.center);
+    assert.equal(fit.direction, 'toward target');
+    const plot = projectionPlot(rows, day(0), goal, 'kg', fit);
+    assert.equal(plot.rows.at(-1)?.label, goal.by);
+    assert.equal(plot.rows.at(-1)?.values[0], null);
+  }
+  assert.equal(fitProjection(rows.slice(-2), day(0), goal, 4), null);
+  assert.equal(fitProjection(rows, day(0), { ...goal, by: day(-1) }, 12)?.needed, null);
+  assert.equal(fitProjection(rows, day(0), { ...goal, direction: 'at-least' }, 12)?.direction, 'away from target');
+});
+
+test('private settings and optional Hevy projection reject malformed input', () => {
+  assert.deepEqual(parsePersonal({}).weeklyPlan, []);
+  assert.throws(() => parsePersonal({ weeklyPlan: [{ date: day(1), km: 20 }] }), /Invalid personal/);
+  assert.throws(() => parsePersonal({ easyHrBpm: [140, 125] }), /Invalid personal/);
+  assert.throws(() => parsePersonal({ targets: [{ metric: 'unknown', target: 70, by: day(7), direction: 'at-most' }] }), /Invalid personal/);
+  assert.deepEqual(parseHevy([{ date: day(0), sets: [{ lift: ' Row ', kg: 20, reps: 5, notes: 'filtered' }] }]),
+    [{ date: day(0), sets: [{ lift: 'Row', kg: 20, reps: 5 }] }]);
+  assert.throws(() => parseHevy([{ date: day(0), sets: [{ lift: 'Row', kg: '20', reps: 5 }] }]), /Invalid/);
+});
+
+
+test('running ramp flags a partial week only after the cap is already crossed', () => {
+  const data = fixture();
+  const partial = { ...q, to: day(2) };
+  assert.equal(chart('running-plan').transform(data, partial).rows[0].values[4], null);
+  data.workouts.push(run(1, 1, 6, 130));
+  assert.equal(chart('running-plan').transform(data, partial).rows[0].values[4], 1);
+  assert.equal(chart('running-plan').transform(data, partial).status?.tone, 'red');
+});
+
+
+test('a future long-run target appears as a dated marker without assuming distance or cap', () => {
+  const target = { date: day(42), km: 18 };
+  const plot = chart('long-run-cap').transform(fixture(), { ...q, personal: { ...q.personal!, longRunTargets: [target] } });
+  assert.deepEqual(plot.rows.at(-1), { label: target.date, values: [null, null, 18] });
+});

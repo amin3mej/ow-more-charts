@@ -1,7 +1,7 @@
 # Working on OW More Charts
 
-- Read [the chart catalog](docs/charts.md) before changing a metric. Confirm new fields, query options, units and coverage against the linked Open Wearables snapshot or a newer explicitly documented target.
-- Add chart definitions under `src/charts/`. Keep transforms pure. Preserve explicit zeros and missing values, and document time-zone and provider selection assumptions.
-- Treat the adapter as the boundary for upstream requests and field allowlists. Keep API keys, deployment URLs, device identifiers, and real health data out of source, fixtures, screenshots, and logs.
-- Update hand-checked transform tests and the chart catalog with each new chart. Run `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, and `npm run smoke` for interactions.
-- Keep the dashboard independent of Open Wearables portal internals and of any personal-scores add-on.
+- Confirm metrics, query options, units, and provider coverage against Open Wearables 0.11.0 at `183e8cc4`.
+- Put chart definitions in `src/charts/`. Keep transforms pure and preserve gaps and measured zeros. Add a hand-checked fixture and update the chart catalog.
+- Reuse the pinned portal's chart, theme, typography, filter, card, and empty-state components. Keep the theme and chart primitives shared with the upstream portal. The overlay must compose with another tab inserted near Body.
+- Keep real health data, deployment addresses, user identifiers, targets, source files, and credentials out of tracked files. Use an ignored private configuration.
+- Run `npm test`, `npm run typecheck`, and `npm run lint`, then check and build the applied portal and run `npm run smoke:portal`.

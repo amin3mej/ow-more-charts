@@ -1,6 +1,5 @@
 import { number, weekly, type Chart } from '../chart.ts';
 import { localDay } from '../data.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'workout-volume',
@@ -17,5 +16,4 @@ export default {
     return { unit: 'min', names: ['Workout duration'], rows, zero: true,
       missing: rows.every(row => row.values[0] === null) ? ['Workout duration'] : [] };
   },
-  render: renderBars,
 } satisfies Chart;

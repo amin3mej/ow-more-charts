@@ -1,8 +1,10 @@
+import type { PersonalConfig } from './personal-config.ts';
+
 export const dayMs = 86_400_000;
-export const kinds = ['activity', 'recovery', 'sleep', 'workouts', 'body'] as const;
+export const kinds = ['activity', 'recovery', 'sleep', 'workouts', 'body', 'gym'] as const;
 export type Kind = typeof kinds[number];
 export type Range = { from: string; to: string };
-export type Query = Range & { zone: string };
+export type Query = Range & { zone: string; personal?: PersonalConfig };
 export type Maybe = number | null;
 
 export interface Activity {
@@ -25,10 +27,22 @@ export interface Sleep {
   duration_minutes: Maybe;
   efficiency_percent: Maybe;
   avg_respiratory_rate: Maybe;
+  avg_spo2_percent?: Maybe;
   stages: { awake_minutes: Maybe; light_minutes: Maybe; deep_minutes: Maybe; rem_minutes: Maybe } | null;
+}
+export interface WorkoutLap {
+  start_time: string;
+  elapsed_seconds: number;
+  distance_meters: number;
+  avg_heart_rate: number;
 }
 export interface Workout {
   start_time: string;
+  type?: string;
+  end_time?: string;
+  avg_heart_rate_bpm?: Maybe;
+  avg_pace_sec_per_km?: Maybe;
+  laps?: WorkoutLap[];
   duration_seconds: Maybe;
   distance_meters: Maybe;
   hr_zones: { zones: { zone: number; seconds: number }[] } | null;
@@ -44,17 +58,22 @@ export interface Body {
   type: BodyType;
   value: number;
 }
+export interface GymWorkout {
+  date: string;
+  sets: { lift: string; kg: number; reps: number }[];
+}
 export interface Data {
   activity: Activity[];
   recovery: Recovery[];
   sleep: Sleep[];
   workouts: Workout[];
   body: Body[];
+  gym: GymWorkout[];
 }
 export type Dataset = { data: Data; errors: Partial<Record<Kind, string>> };
 
 export function emptyData(): Data {
-  return { activity: [], recovery: [], sleep: [], workouts: [], body: [] };
+  return { activity: [], recovery: [], sleep: [], workouts: [], body: [], gym: [] };
 }
 
 export function shift(date: string, days: number) {

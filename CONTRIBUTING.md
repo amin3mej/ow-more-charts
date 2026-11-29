@@ -1,7 +1,5 @@
 # Contributing
 
-Open an issue for a proposed chart or API compatibility change. Link the upstream schema or implementation for each field, and describe its provider coverage and units.
+Use Node 24 and Bun 1.4. Run `npm ci`, `npm run typecheck`, `npm run lint`, and `npm test`. Apply the overlay to the pinned upstream checkout or archive and run its `bun run check`, `npm run build` here with `OW_PORTAL_ROOT`, and `npm run smoke:portal`. [Native portal verification](docs/portal.md#synthetic-portal-test)
 
-Use Node.js 24 or later. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. For the browser smoke test, install Chromium via `npx playwright install chromium` or set `CHROME_BIN` to a Chrome executable, then run `npm run smoke`. Set `DEMO_SCREENSHOTS=docs/screenshots` to refresh the four synthetic screenshots during the smoke test.
-
-Use synthetic data in issues, tests, screenshots, and example exports. Keep local configuration and identifiers out of the repository. See [add a chart in 10 minutes](docs/adding-a-chart.md) for the code template.
+Use synthetic measurements, config, screenshots and exports. Open an issue for proposed data or chart changes with links to verified API fields, units and provider coverage. [Chart template](docs/adding-a-chart.md)

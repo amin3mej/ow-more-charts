@@ -1,5 +1,4 @@
 import { daily, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'resting-heart-rate',
@@ -13,5 +12,4 @@ export default {
   transform: (data, query) => daily(data.recovery, query, [
     { label: 'Resting heart rate', read: row => row.resting_heart_rate_bpm },
   ], 'bpm'),
-  render: renderLine,
 } satisfies Chart;

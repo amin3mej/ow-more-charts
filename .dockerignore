@@ -5,3 +5,5 @@ dist
 .env.*
 docs/screenshots
 test-results
+config/*.local.json
+config/*.private.json

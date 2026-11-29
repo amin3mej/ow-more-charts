@@ -1,5 +1,7 @@
 # Open Wearables portal research
 
+The shipping overlay targets Open Wearables 0.11.0 at [183e8cc4](https://github.com/the-momentum/open-wearables/commit/183e8cc4). The routing and chart primitives below informed the design. [Native install](portal.md)
+
 Reviewed the public [`main` snapshot](https://github.com/the-momentum/open-wearables/commit/bef97d6125d78e78be4b0858d4b3ddad1f296487) on 2026-11-29. The labels and routes below come from source. A deployed release may differ.
 
 ## Closest portal views
@@ -37,7 +39,7 @@ The owner identified the portal's **Body** tab as a suitable reference for the c
 ## Extension feasibility
 
 - **Backend extension supported.** An installed Python package registers an `OWExtension` in the `open_wearables.extensions` entry-point group. It can mount authenticated FastAPI routes under `/api/v1/ext/{name}`, and can register migrations, Celery tasks and queues, event handlers, or webhook event types. The development Compose stack mounts `./extensions` and startup installs packages found there. The checkout's directory contains just `.gitkeep`. [Extension interface][ext] · [Startup installer][install] · [Compose mounts][compose]
-- **Portal tab requires a frontend change.** Tabs and routes are compiled into the SvelteKit app. The backend extension interface exposes no UI registration hook. A custom aggregation could use an extension endpoint, while a new in-portal tab would need a modified frontend build. For standalone `ow-more-charts`, the public REST reads already support the core charting use case through a server-side adapter. [Extension interface][ext] · [User tab registry][tabs] · [Frontend README][frontend] · [OpenAPI spec][spec]
+- **Portal tab requires a frontend change.** Tabs and routes are compiled into the SvelteKit app. The backend extension interface exposes no UI registration hook. A custom aggregation could use an extension endpoint, while a new in-portal tab would need a modified frontend build. The add-on applies a small native frontend overlay and reads the API through the portal session. [Extension interface][ext] · [User tab registry][tabs] · [Frontend README][frontend] · [OpenAPI spec][spec]
 - Momentum's **Health Scores** add-on is an example of separately packaged scoring. The docs say new native Sleep and Resilience scores moved out of core on November 6, 2026. Provider scores and older stored native scores are still served by the same API, so the companion can display whatever scores exist without requiring the add-on. [Score deprecation][score-docs] · [Official add-on][add-on]
 
 [scores]: https://github.com/the-momentum/open-wearables/blob/bef97d6125d78e78be4b0858d4b3ddad1f296487/frontend/src/routes/%28app%29/users/%5Bid%5D/scores/%2Bpage.svelte

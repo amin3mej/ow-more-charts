@@ -1,5 +1,4 @@
 import { daily, type Chart } from '../chart.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'active-minutes',
@@ -11,5 +10,4 @@ export default {
   transform: (data, query) => daily(data.activity, query, [
     { label: 'Active minutes', read: row => row.active_minutes },
   ], 'min'),
-  render: renderBars,
 } satisfies Chart;

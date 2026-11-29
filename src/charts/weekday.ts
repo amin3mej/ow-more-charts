@@ -1,5 +1,4 @@
 import { mean, number, type Chart } from '../chart.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'weekday',
@@ -17,5 +16,4 @@ export default {
     return { unit: 'steps', names: ['Average steps'], rows, categorical: true, zero: true,
       missing: rows.every(row => row.values[0] === null) ? ['Daily steps'] : [] };
   },
-  render: renderBars,
 } satisfies Chart;

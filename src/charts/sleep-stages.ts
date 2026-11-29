@@ -1,5 +1,4 @@
 import { daily, type Chart } from '../chart.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'sleep-stages',
@@ -17,5 +16,4 @@ export default {
     ], 'min'),
     stack: true,
   }),
-  render: renderBars,
 } satisfies Chart;

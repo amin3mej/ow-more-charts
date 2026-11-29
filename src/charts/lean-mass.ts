@@ -1,5 +1,4 @@
 import { dailyBody, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'lean-mass',
@@ -10,5 +9,4 @@ export default {
   order: 36,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'lean_body_mass', 'Lean body mass', 'kg'),
-  render: renderLine,
 } satisfies Chart;

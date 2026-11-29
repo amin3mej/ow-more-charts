@@ -1,4 +1,3 @@
-import type { EChartsOption } from 'echarts';
 import { bodyDay, dates, shift, type BodyType, type Data, type Kind, type Maybe, type Query } from './data.ts';
 
 export interface Row {
@@ -19,9 +18,11 @@ export interface Plot {
   lineColumns?: number[];
   comparison?: 'scatter' | 'separate';
   legendNote?: string;
+  hiddenColumns?: number[];
+  pointColumns?: number[];
+  guides?: { label: string; value: number }[];
+  status?: { tone: 'green' | 'amber' | 'red' | 'neutral'; text: string };
 }
-export type Render = (plot: Plot, before: Plot | undefined, colors: Colors) => EChartsOption;
-export type Colors = { ink: string; muted: string; grid: string; background: string };
 export type ChartGroup = 'Activity' | 'Recovery' | 'Sleep' | 'Workouts' | 'Body' | 'Patterns';
 
 export interface Chart {
@@ -30,13 +31,15 @@ export interface Chart {
   description: string;
   group: ChartGroup;
   alsoIn?: ChartGroup[];
+  personal?: boolean;
+  packOrder?: number;
+  half?: boolean;
   showStats?: boolean;
   order: number;
   fetch: readonly Kind[];
   lookback?: number;
   wide?: boolean;
   transform: (data: Data, query: Query) => Plot;
-  render: Render;
 }
 
 export function number(value: unknown): Maybe {

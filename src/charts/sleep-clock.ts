@@ -1,6 +1,5 @@
 import { daily, type Chart } from '../chart.ts';
 import { clockHour } from '../data.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'sleep-clock',
@@ -19,5 +18,4 @@ export default {
       clock: true,
     };
   },
-  render: renderLine,
 } satisfies Chart;

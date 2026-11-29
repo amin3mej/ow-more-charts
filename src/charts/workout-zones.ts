@@ -1,6 +1,5 @@
 import { number, sum, type Chart } from '../chart.ts';
 import { localDay } from '../data.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'workout-zones',
@@ -28,5 +27,4 @@ export default {
     return { unit: 'min', names: zones.map(zone => 'Zone ' + zone), rows, stack: true, comparison: 'separate',
       missing: rows.some(row => row.values.some(value => value !== null)) ? [] : ['Workout heart rate zone durations (include=zones)'] };
   },
-  render: renderBars,
 } satisfies Chart;

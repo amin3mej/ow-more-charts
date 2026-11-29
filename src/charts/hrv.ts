@@ -1,6 +1,5 @@
 import { daily, mean, windowValues, type Chart } from '../chart.ts';
 import { shift } from '../data.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'hrv',
@@ -27,5 +26,4 @@ export default {
     }
     return plot;
   },
-  render: renderLine,
 } satisfies Chart;

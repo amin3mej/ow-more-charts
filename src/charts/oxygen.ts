@@ -1,5 +1,4 @@
 import { daily, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'oxygen',
@@ -13,5 +12,4 @@ export default {
   transform: (data, query) => daily(data.recovery, query, [
     { label: 'SpO₂', read: row => row.avg_spo2_percent },
   ], '%'),
-  render: renderLine,
 } satisfies Chart;

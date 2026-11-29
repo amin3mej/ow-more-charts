@@ -1,5 +1,4 @@
 import { dailyBody, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'height',
@@ -10,5 +9,4 @@ export default {
   order: 38,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'height', 'Height', 'cm'),
-  render: renderLine,
 } satisfies Chart;

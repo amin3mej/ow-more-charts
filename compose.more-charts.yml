@@ -1,0 +1,7 @@
+services:
+  frontend:
+    image: open-wearables-portal-more-charts:0.11.0
+    build:
+      context: ${OW_MORE_CHARTS_DIR:?Set OW_MORE_CHARTS_DIR to the absolute overlay repository path}
+      dockerfile: Dockerfile
+    develop: !reset null

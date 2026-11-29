@@ -1,6 +1,5 @@
 import { number, type Chart } from '../chart.ts';
 import { dates } from '../data.ts';
-import { renderScatter } from '../render.ts';
 
 export default {
   id: 'sleep-hrv',
@@ -24,5 +23,4 @@ export default {
     if (missing.length === 0 && !rows.length) missing.push('Sleep and RMSSD recorded on matching dates');
     return { unit: 'ms', xUnit: 'Sleep hours', comparison: 'scatter', names: ['Sleep hours', 'HRV (RMSSD)'], rows, missing };
   },
-  render: renderScatter,
 } satisfies Chart;

@@ -1,5 +1,4 @@
 import { dailyBody, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'hrv-sdnn',
@@ -11,5 +10,4 @@ export default {
   order: 155,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'heart_rate_variability_sdnn', 'Heart rate variability (SDNN)', 'ms'),
-  render: renderLine,
 } satisfies Chart;

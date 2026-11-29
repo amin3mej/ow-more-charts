@@ -1,6 +1,13 @@
+import { defaultPersonal } from './personal-config.ts';
 import { dates, emptyData, shift, type Dataset, type Query } from './data.ts';
 
 export const demoEnd = '2026-06-14';
+export const demoPersonal = { ...defaultPersonal,
+  weeklyPlan: [{ date: '2026-06-01', km: 26 }, { date: '2026-06-08', km: 28 }],
+  longRunTargets: [{ date: '2026-06-13', km: 15.5 }],
+  resultDates: ['2026-06-06'], weightGoalsKg: [72, 70], maxHrBpm: 185,
+  targets: [{ metric: 'weight' as const, target: 71, by: '2026-07-26', direction: 'at-most' as const }],
+};
 const demoStart = '2025-01-01';
 const frequentWeightStart = shift(demoEnd, -5);
 
@@ -31,15 +38,30 @@ export function demoDataset(query: Query): Dataset {
         end_time: date + 'T' + clock(bed + sleep + awake - 1440), zone_offset: '+00:00',
         duration_minutes: sleep, efficiency_percent: +(100 * sleep / (sleep + awake)).toFixed(1),
         avg_respiratory_rate: +(14.7 + 1.1 * variation).toFixed(1),
+        avg_spo2_percent: +(96.5 + 1.2 * variation).toFixed(1),
         stages: index % 11 === 0 ? null : { awake_minutes: awake, deep_minutes: deep,
           light_minutes: sleep - deep - rem, rem_minutes: rem } });
     }
-    if (index % 7 === 1 || index % 7 === 3 || index % 7 === 5) {
-      const duration = Math.round(41 + 17 * variation) * 60;
-      data.workouts.push({ start_time: date + 'T16:30:00Z',
-        duration_seconds: duration, distance_meters: Math.round(duration * 2.5),
+    const weekday = new Date(date).getUTCDay();
+    if ([2, 4, 6].includes(weekday)) {
+      const distance = weekday === 6 ? Math.round(14300 + 1100 * variation + 1100 * Math.sin(index * 0.07))
+        : Math.round(6100 + 900 * variation);
+      const duration = Math.round(distance * (0.35 + 0.03 * variation) / 2) * 2;
+      const start = date + 'T16:30:00Z';
+      const end_time = new Date(Date.parse(start) + duration * 1000).toISOString();
+      data.workouts.push({ type: 'running', start_time: start, end_time, avg_heart_rate_bpm: Math.round(133 + 10 * variation),
+        duration_seconds: duration, distance_meters: distance,
+        laps: weekday === 6 ? [0, 1].map(i => ({
+          start_time: new Date(Date.parse(start) + i * duration * 500).toISOString(),
+          elapsed_seconds: duration / 2, distance_meters: distance / 2,
+          avg_heart_rate: 138 + i * (index % 3 === 0 ? 10 : 4),
+        })) : [],
         hr_zones: index % 13 === 0 ? null : { zones: [0.14, 0.34, 0.30, 0.17, 0.05]
           .map((part, i) => ({ zone: i + 1, seconds: Math.round(part * duration) })) } });
+    }
+    if ([1, 5].includes(weekday)) {
+      data.gym.push({ date, sets: [{ lift: 'Squat', kg: Math.round(65 + variation * 9), reps: 5 },
+        { lift: 'Row', kg: Math.round(42 + variation * 5), reps: 8 }] });
     }
     const timestamp = date + 'T00:00:00Z';
     if (date >= frequentWeightStart || index % 3 === 0) {

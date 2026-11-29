@@ -4,16 +4,16 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "engines": {"node": ">=24"},
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "build": "vite build && node scripts/build-notices.mjs",
-    "start": "node --env-file-if-exists=.env server/index.ts",
+    "build": "node scripts/build-portal.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --test test/*.test.ts",
-    "smoke": "node --test test/demo.smoke.ts"
+    "smoke:portal": "node --test test/portal.smoke.ts"
   },
-  "dependencies": {"echarts": "^6.0.0"},
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@types/node": "^24.0.0",
@@ -21,7 +21,6 @@
     "globals": "^16.5.0",
     "playwright": "^1.58.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.50.0",
-    "vite": "^7.3.0"
+    "typescript-eslint": "^8.50.0"
   }
 }

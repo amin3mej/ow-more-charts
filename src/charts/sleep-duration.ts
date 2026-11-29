@@ -1,5 +1,4 @@
 import { daily, number, type Chart } from '../chart.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'sleep-duration',
@@ -18,5 +17,4 @@ export default {
     }
     return plot;
   },
-  render: renderBars,
 } satisfies Chart;

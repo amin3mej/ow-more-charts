@@ -1,6 +1,5 @@
 import { number, type Chart } from '../chart.ts';
 import { dates } from '../data.ts';
-import { renderLine } from '../render.ts';
 
 const goal = 8000;
 
@@ -22,5 +21,4 @@ export default {
     return { unit: 'days', names: ['Streak'], rows, zero: true,
       missing: rows.every(row => row.values[0] === null) ? ['Daily steps'] : [] };
   },
-  render: renderLine,
 } satisfies Chart;

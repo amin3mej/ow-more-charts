@@ -1,0 +1,15 @@
+{
+  "weeklyPlan": [
+    { "date": "2026-06-01", "km": 28 },
+    { "date": "2026-06-08", "km": 30 }
+  ],
+  "longRunTargets": [
+    { "date": "2026-06-14", "km": 16 }
+  ],
+  "resultDates": ["2026-06-06"],
+  "weightGoalsKg": [72, 70],
+  "targets": [{ "metric": "weight", "target": 71, "by": "2026-07-26", "direction": "at-most" }],
+  "easyHrBpm": [125, 140],
+  "maxHrBpm": 185,
+  "longRunMinKm": 12
+}

@@ -1,5 +1,4 @@
 import { dailyBody, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'bmi',
@@ -10,5 +9,4 @@ export default {
   order: 37,
   fetch: ['body'],
   transform: (data, query) => dailyBody(data, query, 'body_mass_index', 'Body mass index', 'kg/m²'),
-  render: renderLine,
 } satisfies Chart;

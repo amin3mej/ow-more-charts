@@ -1,5 +1,4 @@
 import { daily, type Chart } from '../chart.ts';
-import { renderLine } from '../render.ts';
 
 export default {
   id: 'sleep-efficiency',
@@ -11,5 +10,4 @@ export default {
   transform: (data, query) => daily(data.sleep, query, [
     { label: 'Sleep efficiency', read: row => row.efficiency_percent },
   ], '%'),
-  render: renderLine,
 } satisfies Chart;

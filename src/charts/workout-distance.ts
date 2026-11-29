@@ -1,6 +1,5 @@
 import { number, weekly, type Chart } from '../chart.ts';
 import { localDay } from '../data.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'workout-distance',
@@ -17,5 +16,4 @@ export default {
     return { unit: 'km', names: ['Workout distance'], rows, zero: true,
       missing: rows.every(row => row.values[0] === null) ? ['Workout distance'] : [] };
   },
-  render: renderBars,
 } satisfies Chart;

@@ -1,6 +1,5 @@
 import { number, type Chart } from '../chart.ts';
 import { bodyDay, dates, localDay } from '../data.ts';
-import { renderHeat } from '../render.ts';
 
 export default {
   id: 'coverage',
@@ -28,5 +27,4 @@ export default {
     const missing = names.slice(1).filter((_, i) => rows.every(row => row.values[i + 1] === 0));
     return { unit: 'categories', comparison: 'separate', legendNote: '0–5 recorded categories per day', names, rows, missing };
   },
-  render: renderHeat,
 } satisfies Chart;

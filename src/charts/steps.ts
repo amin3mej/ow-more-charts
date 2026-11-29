@@ -1,5 +1,4 @@
 import { daily, mean, windowValues, type Chart } from '../chart.ts';
-import { renderBars } from '../render.ts';
 
 export default {
   id: 'steps',
@@ -19,5 +18,4 @@ export default {
     }
     return plot;
   },
-  render: renderBars,
 } satisfies Chart;
