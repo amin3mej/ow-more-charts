@@ -4,7 +4,7 @@ export const dayMs = 86_400_000;
 export const kinds = ['activity', 'recovery', 'sleep', 'workouts', 'body', 'gym'] as const;
 export type Kind = typeof kinds[number];
 export type Range = { from: string; to: string };
-export type Query = Range & { zone: string; personal?: PersonalConfig };
+export type Query = Range & { zone: string; today?: string; personal?: PersonalConfig };
 export type Maybe = number | null;
 
 export interface Activity {

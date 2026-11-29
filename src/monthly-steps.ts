@@ -12,10 +12,11 @@ export function monthlySteps(data: Data, query: Query) {
   const monthly = (month: string, through: string) => [...values]
     .filter(([day, value]) => day.startsWith(month) && day <= through && value !== null).map(([, value]) => value);
   const rows = [];
-  for (let month = query.from.slice(0, 7); month <= query.to.slice(0, 7); month = monthShift(month, 1)) {
+  const requestedEnd = query.today && query.today < query.to ? query.today : query.to;
+  for (let month = query.from.slice(0, 7); month <= requestedEnd.slice(0, 7); month = monthShift(month, 1)) {
     const end = shift(monthShift(month, 1) + '-01', -1);
-    const through = end < query.to ? end : query.to;
-    const partial = through < end;
+    const through = end < requestedEnd ? end : requestedEnd;
+    const partial = through < end || query.today?.slice(0, 7) === month;
     const prior = monthShift(month, -1);
     const priorEnd = shift(month + '-01', -1);
     const cutoff = partial ? prior + through.slice(7) : priorEnd;

@@ -1,15 +1,26 @@
+import { validRange } from './data.ts';
+
 export interface Target {
   date: string;
   km: number;
 }
 
-export const projectionMetrics = ['weight', 'body_fat_percentage', 'lean_body_mass', 'bmi', 'vo2_max', 'steps', 'resting_hr', 'weekly_running_km'] as const;
+export const projectionMetrics = ['weight', 'body_fat_percentage', 'lean_body_mass', 'bmi', 'vo2_max', 'steps', 'resting_hr', 'weekly_running_km', 'long_run_km'] as const;
 export type ProjectionMetric = typeof projectionMetrics[number];
 export interface Goal {
   metric: ProjectionMetric;
   target: number;
-  by: string;
+  by?: string;
   direction: 'at-most' | 'at-least';
+}
+
+export function isGoal(value: unknown): value is Goal {
+  if (!value || typeof value !== 'object') return false;
+  const goal = value as Partial<Goal>;
+  return projectionMetrics.some(metric => metric === goal.metric) &&
+    typeof goal.target === 'number' && Number.isFinite(goal.target) && goal.target > 0 &&
+    (goal.direction === 'at-most' || goal.direction === 'at-least') &&
+    (goal.by === undefined || (typeof goal.by === 'string' && validRange({ from: goal.by, to: goal.by })));
 }
 
 export interface PersonalConfig {

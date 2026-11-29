@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { defaultPersonal, projectionMetrics, type PersonalConfig, type Target } from '../src/personal-config.ts';
+import { defaultPersonal, isGoal, type PersonalConfig, type Target } from '../src/personal-config.ts';
 import { validRange } from '../src/data.ts';
 
 const positive = (value: unknown): value is number =>
@@ -24,8 +24,7 @@ export function parsePersonal(input: unknown): PersonalConfig {
   if (!targets(config.weeklyPlan, true) || !targets(config.longRunTargets, false) ||
       !Array.isArray(config.resultDates) || !config.resultDates.every(date) ||
       !Array.isArray(config.weightGoalsKg) || !config.weightGoalsKg.every(positive) ||
-      !Array.isArray(config.targets) || !config.targets.every(goal => goal && projectionMetrics.includes(goal.metric) &&
-        positive(goal.target) && date(goal.by) && ['at-most', 'at-least'].includes(goal.direction)) ||
+      !Array.isArray(config.targets) || !config.targets.every(isGoal) ||
       !band(config.easyHrBpm) || !band(config.sleepHours) || !band(config.loadBand) ||
       (config.maxHrBpm !== null && (!positive(config.maxHrBpm) || config.maxHrBpm <= config.easyHrBpm[1])) ||
       ![config.longRunMinKm, config.weeklyRampLimit, config.driftLimit, config.steadyPaceTolerance,

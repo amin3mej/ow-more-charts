@@ -163,7 +163,8 @@ test('4/8/12-week robust fits resist an outlier and compute directed weekly rate
     assert.ok(fit.due!.low <= fit.due!.center && fit.due!.high >= fit.due!.center);
     assert.equal(fit.direction, 'toward target');
     const plot = projectionPlot(rows, day(0), goal, 'kg', fit);
-    assert.equal(plot.rows.at(-1)?.label, goal.by);
+    assert.equal(plot.rows.at(-1)?.label, day(42));
+    assert.equal(fit.dates?.estimate, day(42));
     assert.equal(plot.rows.at(-1)?.values[0], null);
   }
   assert.equal(fitProjection(rows.slice(-2), day(0), goal, 4), null);
@@ -196,4 +197,52 @@ test('a future long-run target appears as a dated marker without assuming distan
   const target = { date: day(42), km: 18 };
   const plot = chart('long-run-cap').transform(fixture(), { ...q, personal: { ...q.personal!, longRunTargets: [target] } });
   assert.deepEqual(plot.rows.at(-1), { label: target.date, values: [null, null, 18] });
+});
+
+
+test('goal projection without a deadline estimates the crossing instead of a due-date value', () => {
+  const rows = [76, 74, 72, 70].map((value, i) => ({ date: day((i - 3) * 7), value }));
+  const goal: Goal = { metric: 'weight', target: 65, direction: 'at-most' };
+  const fit = fitProjection(rows, day(0), goal, 4)!;
+  near(fit.slope, -2);
+  assert.deepEqual(fit.dates, { estimate: day(18), optimistic: day(18), pessimistic: day(18) });
+  assert.equal(fit.needed, null);
+  assert.equal(fit.due, null);
+});
+
+test('flat and wrong-direction data leave the date unavailable', () => {
+  const goal: Goal = { metric: 'weight', target: 65, direction: 'at-most', by: day(28) };
+  for (const [values, direction] of [[[70, 70, 70], 'flat'], [[70, 71, 72], 'away from target']] as const) {
+    const rows = values.map((value, i) => ({ date: day((i - 2) * 7), value }));
+    const fit = fitProjection(rows, day(0), goal, 4)!;
+    assert.equal(fit.direction, direction);
+    assert.equal(fit.dates, null);
+    assert.equal(fit.deadlineMiss, true);
+  }
+  const already = fitProjection([63, 64, 65].map((value, i) => ({ date: day((i - 2) * 7), value })), day(0), goal, 4)!;
+  assert.equal(already.reached, true);
+  assert.equal(already.needed, 0);
+});
+
+test('noisy sparse readings widen the crossing range and a shallow fit leaves distant dates unbounded', () => {
+  const goal: Goal = { metric: 'long_run_km', target: 18, direction: 'at-least' };
+  const sparse = [11, 13, 12, 14].map((value, i) => ({ date: day((i - 3) * 14), value }));
+  const fit = fitProjection(sparse, day(0), goal, 8)!;
+  assert.equal(fit.sparse, true);
+  assert.ok(fit.dates!.optimistic! < fit.dates!.estimate!);
+  assert.ok(!fit.dates!.pessimistic || fit.dates!.pessimistic > fit.dates!.estimate!);
+  const slow = [11, 11.01, 11.02].map((value, i) => ({ date: day((i - 2) * 7), value }));
+  assert.equal(fitProjection(slow, day(0), goal, 4)?.dates?.estimate, null);
+});
+
+test('monthly steps stops the current month at the current date for a future filter', () => {
+  const data = emptyData();
+  data.activity = [{ date: '2025-03-01', steps: 100, active_minutes: null, active_calories_kcal: null },
+    { date: '2025-03-12', steps: 900, active_minutes: null, active_calories_kcal: null }];
+  const rows = monthlySteps(data, { from: '2025-03-01', to: '2025-04-01', today: '2025-03-11', zone: 'UTC' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].avg, 100);
+  assert.equal(rows[0].partial, true);
+  assert.equal(rows[0].through, '2025-03-11');
+  assert.equal(monthlySteps(data, { from: '2025-03-01', to: '2025-04-01', today: '2025-03-31', zone: 'UTC' })[0].partial, true);
 });

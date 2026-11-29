@@ -11,7 +11,7 @@ The file on the portal frontend is only used for the Open Wearables user selecte
 | `maxHrBpm` | A configured max HR in bpm, or null for no acute/chronic computation. |
 | `longRunMinKm` | Minimum distance for a workout to count as a long run. |
 | `resultDates` | Dates manually tagged as a race or test. The date must have exactly one running workout with distance and reliable start/end timestamps. |
-| `targets` | Dated goals `{metric, target, by, direction}`. Supported keys are `weight`, `body_fat_percentage`, `lean_body_mass`, `bmi`, `vo2_max`, `steps`, `resting_hr`, and `weekly_running_km`. Direction is `at-most` or `at-least`. |
+| `targets` | Initial goals `{metric, target, direction, by?}`. `by` is an optional date. Supported keys are `weight`, `body_fat_percentage`, `lean_body_mass`, `bmi`, `vo2_max`, `steps`, `resting_hr`, `weekly_running_km`, and `long_run_km`. Direction is `at-most` or `at-least`. |
 | Other guides | `weeklyRampLimit`, `driftLimit`, and `steadyPaceTolerance` are fractions. `restingHrRiseBpm` is bpm. `sleepHours` is a two-value band in hours. `loadBand` is a ratio band. `oxygenDropPoints` is percentage points and `breathingRise` is breaths/min. |
 
 ## Running and recovery
@@ -34,7 +34,11 @@ The six **On track** cards use the rules above to show green, amber, red, or an 
 
 ## Target projections
 
-The projection uses weekly medians and a Theil–Sen median pairwise slope with a median intercept. It fits trailing 4-, 8-, and 12-week windows ending on the last selected date, requiring at least three weekly groups spanning two weeks. The graph prefers the 8-week fit and falls back to 12 or 4. The table always shows all windows and their availability. Needed weekly rate is `(target − latest observed value) ÷ weeks from the selected end date to the deadline`. The due-date range combines the fitted slope interquartile range and scaled median absolute residual. It is a descriptive uncertainty range, not a probability or confidence interval. A sparse, stale, or noisy input limits the projection.
+Open **More Charts → Projections** and use **Add goal** or **Edit goal**. Goals are stored by portal origin, signed-in developer, and selected user in the browser. Edits on that browser override the private config's starting list for that account and user. The private config supplies defaults on other browsers. Saving a goal makes no API write and needs no additional environment settings or database.
+
+Choose a trailing 4-, 8-, or 12-week fit ending on the last selected date, capped at today. The fit uses weekly medians and the Theil–Sen median pairwise slope. It needs three weekly groups spanning at least two weeks. The chart shows observed points, the fitted trend, and the target line. Sparse or stale readings are labeled in the card.
+
+The crossing estimate is the first projected date the fitted trend reaches the target. Optimistic and pessimistic dates come from the interquartile slope range and scaled median absolute residual. The range is descriptive. Dates more than one year out, flat trends, and slopes moving away from the target leave the estimated date unavailable. When a deadline is set, the needed rate is `(target − latest observed value) ÷ weeks to the deadline`. A latest reading that already meets the goal has a needed rate of zero. The deadline comparison uses the estimated crossing date.
 
 ## Optional Hevy data source
 

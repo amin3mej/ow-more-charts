@@ -1,6 +1,6 @@
 # OW More Charts
 
-**More Charts** adds a native per-user tab to the self-hosted Open Wearables 0.11.0 developer portal, pinned to [183e8cc4](https://github.com/the-momentum/open-wearables/commit/183e8cc4). It reuses the portal's Svelte components, SVG charts, date filters, theme, typography, and developer session. Includes 45 charts, an **On track for the half marathon** view, monthly steps with a MoM table, and configurable per-user projections.
+**More Charts** adds a native per-user tab to the self-hosted Open Wearables 0.11.0 developer portal, pinned to [183e8cc4](https://github.com/the-momentum/open-wearables/commit/183e8cc4). It reuses the portal's Svelte components, SVG charts, date filters, theme, typography, and developer session. Includes 45 charts, an **On track for the half marathon** view, monthly steps with a MoM table, and editable per-user goals with estimated crossing dates.
 
 ## Install on Open Wearables 0.11.0
 
@@ -30,6 +30,7 @@ The images come from a running Open Wearables 0.11.0 portal using an upstream e2
 | --- | --- |
 | [![Native More Charts, 390 px light](docs/screenshots/more-charts-phone-light.png)](docs/screenshots/more-charts-phone-light.png) | [![Native More Charts, 390 px dark](docs/screenshots/more-charts-phone-dark.png)](docs/screenshots/more-charts-phone-dark.png) |
 
+- [Goal projection example](docs/screenshots/portal-projections.png)
 - [Chart catalog](docs/charts.md)
 - [Add a chart in 10 minutes](docs/adding-a-chart.md)
 - [Upstream portal research](docs/upstream-portal.md)

@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders,
   const limited = valid && length(requested) > 366;
   const range = valid ? { from: limited ? shift(to, -365) : from, to } : { from: fallback.from!, to: fallback.to! };
   return {
-    period: valid ? period : fallback, range, limited,
+    period: valid ? period : fallback, range, limited, today,
     endpoint: resolve('/(app)/users/[id]/more-charts/data', { id: params.id }),
     zone,
     personal: env.CHARTS_PERSONAL_USER_ID === params.id ? await loadPersonal(env.CHARTS_PERSONAL_CONFIG) : defaultPersonal,

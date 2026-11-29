@@ -189,9 +189,39 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   await page.getByRole('link', { name: 'Personal pack', exact: true }).click();
   await page.locator('[data-chart="gym-top-set"] svg').first().waitFor();
   await page.getByRole('link', { name: 'Projections', exact: true }).click();
-  await page.getByRole('table', { name: 'Weight projection fits' }).waitFor();
-  assert.deepEqual((await page.getByRole('table', { name: 'Weight projection fits' }).locator('tbody th').allTextContents())
-    .map(text => text.trim()), ['4 weeks', '8 weeks', '12 weeks']);
+  await page.getByRole('heading', { name: 'Weight goal' }).waitFor();
+  await page.getByText('Estimated date', { exact: true }).waitFor();
+  const fitWindow = page.getByRole('group', { name: 'Projection window' });
+  assert.equal(await fitWindow.getByRole('button', { name: '8 weeks' }).getAttribute('aria-pressed'), 'true');
+  await fitWindow.getByRole('button', { name: '4 weeks' }).click();
+  await page.getByRole('heading', { name: '4-week trend' }).waitFor();
+  await fitWindow.getByRole('button', { name: '12 weeks' }).click();
+  await page.getByRole('heading', { name: '12-week trend' }).waitFor();
+  await page.getByRole('button', { name: 'Add goal' }).click();
+  const goal = page.getByRole('dialog', { name: 'Add goal' });
+  await goal.getByLabel('Metric', { exact: true }).selectOption('body_fat_percentage');
+  await goal.getByLabel('Target value').fill('17.4');
+  await goal.getByRole('button', { name: 'Save goal' }).click();
+  await page.getByRole('heading', { name: 'Body fat goal' }).waitFor();
+  await page.reload();
+  await page.getByRole('heading', { name: 'Body fat goal' }).waitFor();
+  await page.getByRole('button', { name: 'Edit Body fat goal' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit goal' });
+  await editor.getByLabel('Target date (optional)').fill(shift(demoEnd, 35));
+  await editor.getByRole('button', { name: 'Save goal' }).click();
+  await page.getByText('by ' + shift(demoEnd, 35), { exact: false }).waitFor();
+  if (screenshotDir) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: join(screenshotDir, 'portal-projections.png') });
+    await page.setViewportSize({ width: 390, height: 1120 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.setViewportSize({ width: 1440, height: 1080 });
+  }
+  const otherUser = fixtureLib.makeUsers()[7];
+  await page.goto(origin + '/users/' + otherUser.id + '/more-charts' + period + '&view=projections');
+  await page.getByText('No projection goals yet').waitFor();
+  await page.goto(origin + endpoint + period + '&view=projections');
+  await page.getByRole('heading', { name: 'Body fat goal' }).waitFor();
   await page.getByRole('navigation', { name: 'Chart views' }).getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByRole('table', { name: 'Monthly steps' }).getByText('Partial').waitFor();
   const refs = process.env.PORTAL_REFERENCES;

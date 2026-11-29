@@ -32,7 +32,7 @@
   const current = $derived(views.find(name => slug(name) === page.url.searchParams.get('view')) ?? views[0]);
   const compare = $derived(page.url.searchParams.get('compare') === '1');
   const tabs = $derived(views.map(label => ({ label, href: hrefFor({ view: slug(label) }) })));
-  const query: Query = $derived({ ...data.range, zone: data.zone, personal: data.personal });
+  const query: Query = $derived({ ...data.range, zone: data.zone, today: data.today, personal: data.personal });
   const earlier = $derived(compare ? previous(data.range) : undefined);
   const heading = $derived(current === 'On track' ? 'On track for the half marathon'
     : current === 'Personal pack' || current === 'Projections' ? current : current === 'All charts' ? 'All trends' : current + ' trends');
@@ -152,7 +152,9 @@
   {:else if !dataset}
     <Card><p role="status" class={MICRO}>Loading charts…</p></Card>
   {:else if current === 'Projections'}
-    <ProjectionCards dataset={dataset.data} {query} goals={data.personal.targets} />
+    {#key data.developer.id + ':' + data.user.id}
+      <ProjectionCards dataset={dataset.data} {query} goals={data.personal.targets} scope={data.developer.id + ':' + data.user.id} />
+    {/key}
   {:else if selected.length === 0}
     <Card><EmptyState title="No visible charts" description="Use Customize to show charts in this view." /></Card>
   {:else}
