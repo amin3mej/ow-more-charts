@@ -178,19 +178,24 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   }
   await more.click();
   await page.waitForURL(url => url.pathname === endpoint);
-  await page.getByRole('heading', { name: 'Body trends' }).waitFor();
+  const view = page.getByLabel('Chart view', { exact: true });
+  await page.getByRole('heading', { name: 'Mean daily steps by month' }).waitFor();
+  assert.equal(await view.inputValue(), 'overview');
+  assert.equal(await page.locator('[data-chart="weight"]').count(), 0);
   await page.getByRole('heading', { name: /Zofia/ }).waitFor();
   assert.equal(await more.getAttribute('aria-current'), 'page');
   await page.goto(origin + endpoint + period);
+  await view.selectOption('body');
   const weightCard = page.locator('[data-chart="weight"]');
   const weight = weightCard.locator('svg').first();
   await weight.waitFor();
   assert.equal(await weightCard.locator('dl dd').last().textContent(), '14');
+  await page.getByRole('button', { name: 'Export Body weight', exact: true }).click();
   const [png] = await Promise.all([
     page.waitForEvent('download'), page.getByRole('button', { name: 'Export Body weight as PNG' }).click(),
   ]);
   assert.equal(png.suggestedFilename(), 'weight.png');
-  await page.getByRole('link', { name: 'On track', exact: true }).click();
+  await view.selectOption('on-track');
   await page.getByRole('heading', { name: 'On track for the half marathon' }).waitFor();
   await page.locator('[data-chart="running-plan"] svg').first().waitFor();
   assert.equal(await page.locator('[data-tone]').count(), 6);
@@ -199,7 +204,7 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
     await mkdir(screenshotDir, { recursive: true });
     await page.screenshot({ path: join(screenshotDir, 'portal-on-track.png') });
   }
-  await page.getByRole('link', { name: 'Personal pack', exact: true }).click();
+  await view.selectOption('personal-pack');
   await page.locator('[data-chart="gym-top-set"] svg').first().waitFor();
   assert.deepEqual(await page.locator('[data-chart]').evaluateAll(cards => cards.map(card => card.getAttribute('data-chart'))), [
     'running-plan', 'long-run-cap', 'easy-pace', 'long-run-drift', 'resting-baseline', 'sdnn-baseline',
@@ -212,7 +217,7 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   await writeFile(personalFile, JSON.stringify({ ...demoPersonal, sleepNeedHours: 8 }));
   await page.reload();
 
-  await page.getByRole('link', { name: 'Goals', exact: true }).click();
+  await view.selectOption('goals');
   await page.getByRole('heading', { name: 'Weight goal' }).first().waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Weight goal' }).count(), 3);
   await page.getByText('Estimated date', { exact: true }).first().waitFor();
@@ -247,14 +252,15 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   await page.getByText('No projection goals yet').waitFor();
   await page.goto(origin + endpoint + period + '&view=projections');
   await page.getByRole('heading', { name: 'Body fat goal' }).waitFor();
-  await page.getByRole('navigation', { name: 'Chart views' }).getByRole('link', { name: 'Activity', exact: true }).click();
+  await view.selectOption('activity');
   await page.getByRole('table', { name: 'Monthly steps' }).getByText('Partial').waitFor();
-  await page.getByRole('link', { name: 'Patterns', exact: true }).click();
+  await view.selectOption('patterns');
   await page.getByRole('table', { name: 'Month in review' }).getByText('Weight change (kg)').waitFor();
   await page.getByRole('table', { name: 'Best and worst step days' }).getByText('Highest', { exact: true }).first().waitFor();
   await page.goto(origin + endpoint + '?from=' + shift(today, -1) + '&to=' + today + '&view=activity');
   const steps = page.locator('[data-chart="steps"]');
   await steps.getByText('Today so far · 12 steps.', { exact: true }).waitFor();
+  await steps.getByText(/^Chart details/).click();
   await steps.getByText('Steps · 1 of 1 days', { exact: false }).waitFor();
   assert.equal(await steps.locator('svg line[opacity="0.45"]').count(), 1);
   const refs = process.env.PORTAL_REFERENCES;
@@ -269,7 +275,10 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
           await page.goto(origin + prefix + '/' + slug + period);
           const native = page.getByRole('navigation', { name: 'User sections' });
           await native.locator('[aria-current="page"]').waitFor();
-          if (slug === 'more-charts') await weight.waitFor();
+          if (slug === 'more-charts') {
+            await page.getByRole('table', { name: 'Monthly steps' }).waitFor();
+            assert.equal(await view.inputValue(), 'overview');
+          }
           assert.equal(await page.locator('html').getAttribute('class'), theme);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
           const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);

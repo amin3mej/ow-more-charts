@@ -39,7 +39,7 @@ export async function loadPersonal(path: string | undefined) {
     content = await readFile(path ?? 'config/personal.local.json', 'utf8');
   } catch (error) {
     if (!path && (error as NodeJS.ErrnoException).code === 'ENOENT') return defaultPersonal;
-    throw new Error('Could not read personal chart config.');
+    throw new Error('Could not read personal chart config.', { cause: error });
   }
   try {
     return parsePersonal(JSON.parse(content));

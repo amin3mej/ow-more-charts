@@ -1,8 +1,9 @@
 <script lang="ts">
   import Badge from '$lib/components/ui/Badge.svelte';
-  import Button from '$lib/components/ui/Button.svelte';
+  import ActionMenu from '$lib/components/ui/ActionMenu.svelte';
   import Card from '$lib/components/ui/Card.svelte';
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
+  import { menuItemClass } from '$lib/components/ui/menu';
   import { MICRO } from '$lib/components/ui/typography';
   import Heatmap from '$lib/components/summary/Heatmap.svelte';
   import type { DataTimeline } from '$lib/summary/types';
@@ -27,6 +28,7 @@
   const tone = { green: 'success', amber: 'warning', red: 'danger', neutral: 'neutral' } as const;
   const stateText = { green: 'On track', amber: 'Review', red: 'Threshold crossed', neutral: 'Insufficient data' };
   let frame = $state<HTMLDivElement>();
+  let exportMenuOpen = $state(false);
   let exportError = $state('');
   const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
   function download() {
@@ -52,15 +54,16 @@
 
 <div data-chart={chart.id} class="min-w-0">
   {#snippet actions()}
-    <div class="flex gap-1">
+    <ActionMenu bind:open={exportMenuOpen} label={'Export ' + chart.title} title={'Export ' + chart.title}>
       {#if selected && !tableOnly}
-        <Button variant="outline" size="sm" aria-label={'Export ' + chart.title + ' as PNG'} onclick={download}>PNG</Button>
+        <button type="button" class={menuItemClass()} aria-label={'Export ' + chart.title + ' as PNG'}
+          onclick={() => { exportMenuOpen = false; download(); }}>Download PNG</button>
       {/if}
-      <Button variant="outline" size="sm" aria-label={'Export ' + chart.title + ' as CSV'}
-        onclick={() => exportCsv(chart.id, plot, before)}>CSV</Button>
-    </div>
+      <button type="button" class={menuItemClass()} aria-label={'Export ' + chart.title + ' as CSV'}
+        onclick={() => { exportMenuOpen = false; exportCsv(chart.id, plot, before); }}>Download CSV</button>
+    </ActionMenu>
   {/snippet}
-  <Card title={chart.title} description={chart.description} action={actions} bodyClass="flex flex-col gap-3">
+  <Card title={chart.title} action={actions} bodyClass="flex flex-col gap-3">
     {#if plot.status}
       <div class="flex flex-wrap items-center gap-2" data-tone={plot.status.tone}>
         <Badge tone={tone[plot.status.tone]}>{stateText[plot.status.tone]}</Badge>
@@ -69,37 +72,19 @@
     {/if}
     {#if errors.length}<p class="text-xs text-danger">{errors.join(' ')}</p>{/if}
     {#if exportError}<p class="text-xs text-danger">{exportError}</p>{/if}
-    {#if stats}
-      <dl class="grid grid-cols-4 gap-2 tabular-nums">
-        {#each [['Latest', fmt(stats.latest.value)], ['Low', fmt(stats.low)], ['High', fmt(stats.high)], ['Recorded days', String(stats.days)]] as entry (entry[0])}
-          <div><dt class={MICRO}>{entry[0]}</dt><dd class="text-sm font-medium">{entry[1]}</dd></div>
-        {/each}
-      </dl>
-    {/if}
-    {#each plot.notes ?? [] as note}<p class={MICRO}>{note}</p>{/each}
-    {#each [coverageCaptions, previousCoverage] as entries}
-      {#if entries.length > 8}
-        <details class={MICRO}>
-          <summary>Recorded days by group{entries.some(item => item.includes('sparse mean')) ? ' · includes sparse means' : ''}</summary>
-          <p>{entries.join(' / ')}</p>
-        </details>
-      {:else if entries.length}
-        <p class={MICRO}>{entries.join(' / ')}</p>
-      {/if}
-    {/each}
     {#if selected && tableOnly}
-      {#each [plot, before] as variant, index}
+      {#each [plot, before] as variant, index (index)}
         {#if variant?.table?.rows.length}
           {#if index > 0}<p class={MICRO}>Previous period</p>{/if}
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs tabular-nums" aria-label={chart.title}>
               <thead class="text-muted-foreground"><tr>
-                {#each variant.table.columns as column}<th scope="col" class="py-2 pr-3">{column}</th>{/each}
+                {#each variant.table.columns as column, index (index)}<th scope="col" class="py-2 pr-3">{column}</th>{/each}
               </tr></thead>
-              <tbody>{#each variant.table.rows as row}
+              <tbody>{#each variant.table.rows as row, index (index)}
                 <tr class="border-t border-border">
                   <th scope="row" class="py-2 pr-3 font-medium">{row[0]}</th>
-                  {#each row.slice(1) as cell}<td class="pr-3">{cell}</td>{/each}
+                  {#each row.slice(1) as cell, index (index)}<td class="pr-3">{cell}</td>{/each}
                 </tr>
               {/each}</tbody>
             </table>
@@ -107,7 +92,6 @@
         {/if}
       {/each}
     {:else if selected}
-      {#if plot.missing.length && !errors.length}<p class={MICRO}>Missing in selected period · {plot.missing.join(', ')}</p>{/if}
       {#if selected === before}<p class={MICRO}>Previous period</p>{/if}
       <div class="flex min-w-0 flex-col gap-2" bind:this={frame}>
         {#if chart.id === 'coverage'}
@@ -128,6 +112,27 @@
     {:else if !errors.length}
       <EmptyState title="No readings in this period" description={'Missing · ' + plot.missing.join(', ')} />
     {/if}
+    {#each plot.notes ?? [] as note, index (index)}<p class={MICRO}>{note}</p>{/each}
+    {#if stats}
+      <dl class="grid grid-cols-4 gap-2 tabular-nums">
+        {#each [['Latest', fmt(stats.latest.value)], ['Low', fmt(stats.low)], ['High', fmt(stats.high)], ['Recorded days', String(stats.days)]] as entry (entry[0])}
+          <div><dt class={MICRO}>{entry[0]}</dt><dd class="text-sm font-medium">{entry[1]}</dd></div>
+        {/each}
+      </dl>
+    {/if}
     {#if months}<MonthlyTable {months} />{/if}
+    <details class={MICRO}>
+      <summary>Chart details{[...coverageCaptions, ...previousCoverage].some(entry => entry.includes('sparse mean'))
+        ? ' · includes sparse means' : ''}</summary>
+      <div class="mt-2 flex flex-col gap-1">
+        <p>{chart.description}</p>
+        {#if selected && plot.missing.length && !errors.length}
+          <p>Missing in selected period · {plot.missing.join(', ')}</p>
+        {/if}
+        {#each [coverageCaptions, previousCoverage] as entries, index (index)}
+          {#each entries as entry, index (index)}<p>{entry}</p>{/each}
+        {/each}
+      </div>
+    </details>
   </Card>
 </div>
