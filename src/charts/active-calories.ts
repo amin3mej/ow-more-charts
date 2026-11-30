@@ -6,6 +6,7 @@ export default {
   description: 'Daily energy spent on activity.',
   group: 'Activity',
   order: 30,
+  soFar: true,
   fetch: ['activity'],
   transform: (data, query) => daily(data.activity, query, [
     { label: 'Active energy', read: row => row.active_calories_kcal },

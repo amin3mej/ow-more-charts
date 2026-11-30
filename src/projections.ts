@@ -1,5 +1,5 @@
 import { number, type Plot } from './chart.ts';
-import { bodyDay, dayMs, shift, type Data, type Query } from './data.ts';
+import { bodyDay, completedEnd, dayMs, shift, type Data, type Query } from './data.ts';
 import { type Goal, type ProjectionMetric } from './personal-config.ts';
 import { longRun, median, monday, positive, runs } from './training.ts';
 
@@ -15,6 +15,12 @@ export type FitWindow = 4 | 8 | 12;
 const maxProjectionDays = 365;
 
 export function metricReadings(metric: ProjectionMetric, data: Data, query: Query) {
+  const to = completedEnd(query);
+  const series = allReadings(metric, data, { ...query, to });
+  return { ...series, rows: series.rows.filter(row => row.date <= to) };
+}
+
+function allReadings(metric: ProjectionMetric, data: Data, query: Query) {
   if (metric === 'steps') return { label: 'Steps', unit: 'steps/day',
     rows: data.activity.flatMap(row => number(row.steps) === null ? [] : [{ date: row.date, value: row.steps! }]) };
   if (metric === 'resting_hr') return { label: 'Resting HR', unit: 'bpm',
@@ -24,9 +30,15 @@ export function metricReadings(metric: ProjectionMetric, data: Data, query: Quer
     const totals = new Map<string, number>();
     for (const { workout, day } of runs(data, query)) {
       const end = shift(monday(day), 6);
-      if (end <= query.to && positive(workout.distance_meters)) totals.set(end, (totals.get(end) ?? 0) + workout.distance_meters / 1000);
+      if (end > query.to) continue;
+      const distance = workout.distance_meters;
+      if (!positive(distance)) {
+        totals.set(end, NaN);
+      } else {
+        totals.set(end, (totals.get(end) ?? 0) + distance / 1000);
+      }
     }
-    return { label: 'Weekly running distance', unit: 'km/week', rows: [...totals].map(([date, value]) => ({ date, value })) };
+    return { label: 'Weekly running distance', unit: 'km/week', rows: [...totals].filter(([, value]) => Number.isFinite(value)).map(([date, value]) => ({ date, value })) };
   }
   if (metric === 'long_run_km') {
     const longest = new Map<string, number>();
@@ -109,7 +121,8 @@ export function projectionPlot(rows: Reading[], asOf: string, goal: Goal, unit: 
     .filter((date): date is string => Boolean(date && date > asOf && date <= shift(asOf, maxProjectionDays)));
   const end = fit ? candidate.sort().at(-1) ?? asOf : asOf;
   const labels = new Set([...observed.keys(), from, asOf, end]);
-  return { unit, names: ['Observed', 'Robust trend', 'Range low', 'Range high'], band: [2, 3], pointColumns: [0],
+  return { unit, coverage: [{ label: 'Readings', observed: observed.size, days: window * 7 }],
+    notes: ['Fit uses completed days.'], names: ['Observed', 'Robust trend', 'Range low', 'Range high'], band: [2, 3], pointColumns: [0],
     guides: [{ label: 'Target', value: goal.target }], missing: observed.size ? [] : ['Recorded values in the selected fit window'],
     rows: [...labels].sort().map(label => {
       const value = fit?.estimate(weeks(asOf, label));

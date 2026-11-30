@@ -1,5 +1,5 @@
-import { daily, mean, windowValues, type Chart } from '../chart.ts';
-import { shift } from '../data.ts';
+import { daily, dayCoverage, mean, windowCoverage, windowValues, type Chart } from '../chart.ts';
+import { dates, shift } from '../data.ts';
 
 export default {
   id: 'hrv',
@@ -14,6 +14,8 @@ export default {
     const readings = new Map(data.recovery.map(row => [row.date, row.avg_hrv_rmssd_ms ?? null]));
     plot.names.push('Baseline low', 'Baseline high');
     plot.band = [1, 2];
+    plot.coverage = [dayCoverage('RMSSD', dates(query), readings)];
+    if (plot.rows.length) plot.coverage.push(windowCoverage('Latest baseline', readings, shift(query.to, -1), 28));
     for (const row of plot.rows) {
       const samples = windowValues(readings, shift(row.label, -1), 28).filter(value => value !== null);
       const center = mean(samples);

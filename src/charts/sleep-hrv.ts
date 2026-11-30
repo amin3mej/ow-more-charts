@@ -1,4 +1,4 @@
-import { number, type Chart } from '../chart.ts';
+import { dayCoverage, number, type Chart } from '../chart.ts';
 import { dates } from '../data.ts';
 
 export default {
@@ -21,6 +21,7 @@ export default {
     if (!days.some(day => sleep.get(day) != null)) missing.push('Main sleep duration');
     if (!days.some(day => hrv.get(day) != null)) missing.push('Wake-day RMSSD');
     if (missing.length === 0 && !rows.length) missing.push('Sleep and RMSSD recorded on matching dates');
-    return { unit: 'ms', xUnit: 'Sleep hours', comparison: 'scatter', names: ['Sleep hours', 'HRV (RMSSD)'], rows, missing };
+    const coverage = [dayCoverage('Matched dates', days, new Map(rows.map(row => [row.label, true])))];
+    return { unit: 'ms', coverage, xUnit: 'Sleep hours', comparison: 'scatter', names: ['Sleep hours', 'HRV (RMSSD)'], rows, missing };
   },
 } satisfies Chart;

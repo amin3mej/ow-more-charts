@@ -6,13 +6,16 @@ The file on the portal frontend is only used for the Open Wearables user selecte
 | --- | --- |
 | `weeklyPlan` | Array of `{date, km}`. Dates are Mondays. Leave the array empty until real weekly plan targets are supplied. |
 | `longRunTargets` | Array of `{date, km}` with calendar milestone dates. The chart previews milestones up to 90 days after the selected period as dated points. |
-| `weightGoalsKg` | Array of horizontal weight guides in kilograms. |
+| `weightGoalsKg` | Weight guides in kilograms, also loaded as at-most targets in Goals. |
+| `sleepNeedHours` | Personal average nightly sleep need in hours. Set privately to enable the sleep-debt chart. Defaults to null. |
 | `easyHrBpm` | Inclusive lower and upper workout-average HR, in bpm. |
 | `maxHrBpm` | A configured max HR in bpm, or null for no acute/chronic computation. |
 | `longRunMinKm` | Minimum distance for a workout to count as a long run. |
 | `resultDates` | Dates manually tagged as a race or test. The date must have exactly one running workout with distance and reliable start/end timestamps. |
 | `targets` | Initial goals `{metric, target, direction, by?}`. `by` is an optional date. Supported keys are `weight`, `body_fat_percentage`, `lean_body_mass`, `bmi`, `vo2_max`, `steps`, `resting_hr`, `weekly_running_km`, and `long_run_km`. Direction is `at-most` or `at-least`. |
 | Other guides | `weeklyRampLimit`, `driftLimit`, and `steadyPaceTolerance` are fractions. `restingHrRiseBpm` is bpm. `sleepHours` is a two-value band in hours. `loadBand` is a ratio band. `oxygenDropPoints` is percentage points and `breathingRise` is breaths/min. |
+
+The frontend reads the private config on every page request for the configured user. Update `maxHrBpm` in that file and reload **More Charts** after the result is available. No rebuild or container restart is required. For Docker, mount the containing private directory read-only if edits replace the file with a new inode. A bind mount of the file itself may continue serving the old inode after a rename.
 
 ## Running and recovery
 
@@ -34,15 +37,19 @@ The six **On track** cards use the rules above to show green, amber, red, or an 
 
 ## Target projections
 
-Open **More Charts → Projections** and use **Add goal** or **Edit goal**. Goals are stored by portal origin, signed-in developer, and selected user in the browser. Edits on that browser override the private config's starting list for that account and user. The private config supplies defaults on other browsers. Saving a goal makes no API write and needs no additional environment settings or database.
+Open **More Charts → Goals**, then **Add goal** or **Edit goal**. The initial list combines `targets` and the at-most weight targets from `weightGoalsKg`. An explicit target takes precedence over a matching weight target so its date is preserved.
 
-Choose a trailing 4-, 8-, or 12-week fit ending on the last selected date, capped at today. The fit uses weekly medians and the Theil–Sen median pairwise slope. It needs three weekly groups spanning at least two weeks. The chart shows observed points, the fitted trend, and the target line. Sparse or stale readings are labeled in the card.
+UI changes persist in localStorage under `ow-more-charts.goals.v2:<developer>:<user>` on the current portal origin. Existing v0.1 lists are read with configured weight targets added until the first save. A saved v0.2 list overrides the initial list in that browser. Server-side defaults are maintained in the private config. UI saves do not write to the server or travel across devices, profiles, or private-browser sessions.
+
+Choose a trailing 4-, 8-, or 12-week fit ending on the last completed day in the selected range. The fit uses weekly medians and the Theil–Sen median pairwise slope. It needs three weekly groups spanning at least two weeks. The current value can display with fewer readings. Confidence is low if the fit has readings in half or fewer of the selected weeks or the latest reading is at least two weeks old. Otherwise it is moderate. A series without a fit reports insufficient data. These labels describe coverage and recency.
 
 The crossing estimate is the first projected date the fitted trend reaches the target. Optimistic and pessimistic dates come from the interquartile slope range and scaled median absolute residual. The range is descriptive. Dates more than one year out, flat trends, and slopes moving away from the target leave the estimated date unavailable. When a deadline is set, the needed rate is `(target − latest observed value) ÷ weeks to the deadline`. A latest reading that already meets the goal has a needed rate of zero. The deadline comparison uses the estimated crossing date.
 
 ## Optional Hevy data source
 
-Set `CHARTS_HEVY_FILE` on the portal frontend to a privately normalized export. Hevy documents workout export and its own API. The add-on's adapter reads a local JSON snapshot and derives its two charts from dates and weighted working sets. It does not call the Hevy API or infer an undocumented CSV schema. [Hevy workout export](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy) · [Hevy API](https://help.hevyapp.com/hc/en-us/articles/44834585028375-How-to-Access-and-Use-the-Hevy-API)
+Hevy API access is off by default. To enable it, set `CHARTS_HEVY_API_ENABLED=true` and put `CHARTS_HEVY_API_KEY` in the frontend server's private environment. The source only runs on views requesting gym charts for `CHARTS_PERSONAL_USER_ID`. It reads paginated `GET /v1/workouts`, converts start dates using `CHARTS_TIME_ZONE`, and retains weighted normal, failure, and drop sets. The key and upstream workout IDs do not reach the browser. See [Hevy API access](https://help.hevyapp.com/hc/en-us/articles/44834585028375-How-to-Access-and-Use-the-Hevy-API) and [Hevy OpenAPI](https://developers.hevy.com/openapi.json).
+
+Set `CHARTS_HEVY_FILE` to a privately normalized JSON export. The file supplies data when the API is disabled or fails. A successful empty API response remains empty. [Hevy workout export](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy)
 
 ```json
 [

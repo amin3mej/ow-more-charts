@@ -11,5 +11,6 @@
   "targets": [{ "metric": "weight", "target": 71, "by": "2026-07-26", "direction": "at-most" }],
   "easyHrBpm": [125, 140],
   "maxHrBpm": 185,
+  "sleepNeedHours": 8,
   "longRunMinKm": 12
 }

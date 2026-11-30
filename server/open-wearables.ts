@@ -10,7 +10,7 @@ export interface Connection {
 
 type Fetch = typeof fetch;
 type ApiKind = Exclude<Kind, 'gym'>;
-type UpstreamData = Omit<Data, 'workouts' | 'gym'> & { workouts: (Workout & { id: string; segments?: unknown[] })[] };
+type UpstreamData = Omit<Data, 'workouts' | 'gym'> & { workouts: (Workout & { id?: string; segments?: unknown[] })[] };
 interface Page<T> {
   data: T[];
   pagination: { next_cursor: string | null; has_more: boolean };
@@ -78,8 +78,9 @@ async function fetchRows<K extends ApiKind>(
 
 // Keep source metadata, record IDs, and any future API fields off the wire.
 const project: { [K in ApiKind]: (rows: UpstreamData[K]) => Data[K] } = {
-  activity: rows => rows.map(({ date, steps, active_minutes, active_calories_kcal }) =>
-    ({ date, steps, active_minutes, active_calories_kcal })),
+  activity: rows => rows.map(({ date, steps, active_minutes, active_calories_kcal, intensity_minutes }) =>
+    ({ date, steps, active_minutes, active_calories_kcal,
+      ...(intensity_minutes ? { intensity_minutes: { moderate: intensity_minutes.moderate, vigorous: intensity_minutes.vigorous } } : {}) })),
   recovery: rows => rows.map(({ date, resting_heart_rate_bpm, avg_hrv_rmssd_ms, avg_spo2_percent }) =>
     ({ date, resting_heart_rate_bpm, avg_hrv_rmssd_ms, avg_spo2_percent })),
   sleep: rows => rows.map(({ date, start_time, end_time, zone_offset, duration_minutes,
@@ -89,7 +90,7 @@ const project: { [K in ApiKind]: (rows: UpstreamData[K]) => Data[K] } = {
     stages: stages ? { light_minutes: stages.light_minutes, deep_minutes: stages.deep_minutes,
       rem_minutes: stages.rem_minutes, awake_minutes: stages.awake_minutes } : null,
   })),
-  workouts: rows => [...new Map(rows.map(row => [row.id, row])).values()]
+  workouts: rows => [...new Map(rows.map((row, index) => [row.id || index, row])).values()]
     .filter(row => Number.isFinite(Date.parse(row.start_time)))
     .map(({ start_time, type, end_time, avg_heart_rate_bpm, avg_pace_sec_per_km, duration_seconds, distance_meters, hr_zones, segments }) => ({
       start_time, duration_seconds, distance_meters,
@@ -131,7 +132,9 @@ export async function getDataset(
     // 0.11 returns every source. Keep the richer of exact same-type interval duplicates.
     const sessions = new Map<string, Workout>();
     for (const session of data.workouts) {
-      const key = session.type && session.end_time ? [session.type, Date.parse(session.start_time), Date.parse(session.end_time)].join(':') : String(sessions.size);
+      const end = Date.parse(session.end_time ?? '');
+      const key = session.type && end > Date.parse(session.start_time)
+        ? [session.type, Date.parse(session.start_time), end].join(':') : String(sessions.size);
       const current = sessions.get(key);
       const coverage = (row: Workout) => Number(row.distance_meters != null) + Number(row.avg_heart_rate_bpm != null)
         + Number(Boolean(row.laps?.length)) + Number(Boolean(row.hr_zones?.zones.length));

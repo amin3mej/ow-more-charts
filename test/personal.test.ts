@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import type { Chart } from '../src/chart.ts';
+import { runChart, type Chart } from '../src/chart.ts';
 import { emptyData, shift, type Query, type Workout } from '../src/data.ts';
 import { monthlySteps } from '../src/monthly-steps.ts';
 import { nativeGeometry } from '../src/native-geometry.ts';
-import { defaultPersonal, type Goal } from '../src/personal-config.ts';
-import { fitProjection, projectionPlot } from '../src/projections.ts';
+import { defaultPersonal, includeWeightGoals, type Goal } from '../src/personal-config.ts';
+import { fitProjection, metricReadings, projectionPlot } from '../src/projections.ts';
 import { drift } from '../src/training.ts';
 import { parseHevy } from '../server/hevy.ts';
 import { parsePersonal } from '../server/personal-config.ts';
@@ -19,7 +19,7 @@ const start = original.from;
 const day = (i: number) => shift(start, i);
 const q: Query = { ...original, to: day(6), zone: 'UTC', personal: { ...defaultPersonal,
   weeklyPlan: [{ date: start, km: 22 }], longRunTargets: [{ date: day(2), km: 16 }],
-  maxHrBpm: 180, resultDates: [day(2)], weightGoalsKg: [70],
+  maxHrBpm: 180, sleepNeedHours: 8, resultDates: [day(2)], weightGoalsKg: [70],
 } };
 const near = (actual: number | null | undefined, expected: number) => {
   assert.ok(typeof actual === 'number' && Math.abs(actual - expected) < 1e-7, `${actual} differs from ${expected}`);
@@ -99,7 +99,35 @@ const checked: Record<string, () => void> = {
   'gym-consistency': () => assert.deepEqual(chart('gym-consistency').transform(fixture(), q).rows[0].values, [1]),
   'gym-top-set': () => assert.deepEqual(chart('gym-top-set').transform(fixture(), q).rows[2].values, [180]),
   'bedtime-variability': () => near(chart('bedtime-variability').transform(fixture(), q).rows.at(-1)?.values[0], 0),
-  'weekly-active': () => assert.deepEqual(chart('weekly-active').transform(fixture(), q).rows[0].values, [90]),
+  'weekly-active': () => {
+    const data = fixture();
+    data.activity[1].intensity_minutes = { moderate: 20, vigorous: 10 };
+    data.activity[2].intensity_minutes = { moderate: 0, vigorous: 0 };
+    const plot = chart('weekly-active').transform(data, q);
+    assert.deepEqual(plot.rows[0].values, [90, 40]);
+    assert.equal(plot.guides?.[0].value, 150);
+  },
+  'monthly-running-pace': () => assert.deepEqual(chart('monthly-running-pace').transform(fixture(), q).rows,
+    [{ label: '2025-01', values: [5.5] }]),
+  'weekly-hr-zones': () => {
+    const data = fixture();
+    data.workouts[2].hr_zones!.zones.push({ zone: 4, seconds: 0 });
+    const plot = chart('weekly-hr-zones').transform(data, { ...q, to: day(8) });
+    assert.deepEqual(plot.rows, [{ label: day(0), values: [59, 0] }, { label: day(7), values: [null, null] }]);
+  },
+  'sleep-debt': () => {
+    const data = fixture();
+    data.sleep = data.sleep.filter(row => row.date !== day(1));
+    const plot = chart('sleep-debt').transform(data, q);
+    assert.deepEqual(plot.rows.slice(0, 3).map(row => row.values[0]), [1, null, 3]);
+    assert.equal(plot.coverage?.[0].observed, 6);
+  },
+  'training-streaks': () => {
+    const data = fixture();
+    data.workouts.push(run(3, 4, 20, 125));
+    assert.deepEqual(chart('training-streaks').transform(data, q).rows.slice(0, 4).map(row => row.values),
+      [[1, null], [null, null], [1, 1], [2, 0]]);
+  },
   'zone-two': () => assert.deepEqual(chart('zone-two').transform(fixture(), q).rows[0].values, [59]),
   'weekly-types': () => assert.deepEqual(chart('weekly-types').transform(fixture(), q).rows[0].values, [2]),
   'overnight-oxygen': () => assert.deepEqual(chart('overnight-oxygen').transform(fixture(), q).rows.at(-1)?.values, [92, 96, 94, 1]),
@@ -148,7 +176,7 @@ test('partial monthly steps uses matched calendar cutoffs and real recorded days
     ['2025-03-01', 0], ['2025-03-02', 30], ['2025-03-03', null]].map(([date, steps]) =>
     ({ date: String(date), steps: steps as number | null, active_minutes: null, active_calories_kcal: null }));
   assert.deepEqual(monthlySteps(data, { from: '2025-03-02', to: '2025-03-03', zone: 'UTC' }),
-    [{ month: '2025-03', through: '2025-03-03', partial: true, count: 2, avg: 15, priorAvg: 10, change: 50 }]);
+    [{ month: '2025-03', through: '2025-03-03', partial: true, count: 2, days: 3, priorCount: 2, priorDays: 3, avg: 15, priorAvg: 10, change: 50 }]);
 });
 
 test('4/8/12-week robust fits resist an outlier and compute directed weekly rate', () => {
@@ -235,15 +263,15 @@ test('noisy sparse readings widen the crossing range and a shallow fit leaves di
   assert.equal(fitProjection(slow, day(0), goal, 4)?.dates?.estimate, null);
 });
 
-test('monthly steps stops the current month at the current date for a future filter', () => {
+test('monthly steps stops before the current day for a future filter', () => {
   const data = emptyData();
   data.activity = [{ date: '2025-03-01', steps: 100, active_minutes: null, active_calories_kcal: null },
-    { date: '2025-03-12', steps: 900, active_minutes: null, active_calories_kcal: null }];
+    { date: '2025-03-11', steps: 900, active_minutes: null, active_calories_kcal: null }];
   const rows = monthlySteps(data, { from: '2025-03-01', to: '2025-04-01', today: '2025-03-11', zone: 'UTC' });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].avg, 100);
   assert.equal(rows[0].partial, true);
-  assert.equal(rows[0].through, '2025-03-11');
+  assert.equal(rows[0].through, '2025-03-10');
   assert.equal(monthlySteps(data, { from: '2025-03-01', to: '2025-04-01', today: '2025-03-31', zone: 'UTC' })[0].partial, true);
 });
 
@@ -278,4 +306,16 @@ test('adjacent body-fat observations stay as individual plotted points', () => {
   assert.equal(geometry.series[0].points.length, 2);
   assert.deepEqual(geometry.detail.segments['Body fat'], []);
   assert.ok(geometry.detail.markers.includes('Body fat'));
+});
+
+test('configured weight targets join explicit goals without duplicates, and projections exclude today', () => {
+  const goals: Goal[] = [{ metric: 'weight', direction: 'at-most', target: 73, by: '2025-03-15' }];
+  assert.deepEqual(includeWeightGoals(goals, [73, 70, 70]), [...goals, { metric: 'weight', direction: 'at-most', target: 70 }]);
+  const data = fixture();
+  data.body.push({ timestamp: day(1) + 'T08:00:00Z', type: 'weight', value: 50 });
+  const provenance = { ...q, today: day(1) };
+  const readings = metricReadings('weight', data, provenance);
+  assert.ok(readings.rows.every(row => row.date < day(1)));
+  const plot = runChart(chart('weight-goals'), data, provenance);
+  assert.deepEqual(plot.rows.map(row => row.values[0]), [74]);
 });

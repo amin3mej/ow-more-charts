@@ -32,6 +32,7 @@ export interface PersonalConfig {
   easyHrBpm: [number, number];
   maxHrBpm: number | null;
   longRunMinKm: number;
+  sleepNeedHours: number | null;
   sleepHours: [number, number];
   weeklyRampLimit: number;
   driftLimit: number;
@@ -51,6 +52,7 @@ export const defaultPersonal: PersonalConfig = {
   easyHrBpm: [125, 140],
   maxHrBpm: null,
   longRunMinKm: 12,
+  sleepNeedHours: null,
   sleepHours: [8, 9],
   weeklyRampLimit: 0.1,
   driftLimit: 0.05,
@@ -60,3 +62,9 @@ export const defaultPersonal: PersonalConfig = {
   oxygenDropPoints: 2,
   breathingRise: 2,
 };
+
+export function includeWeightGoals(goals: Goal[], weights: number[]): Goal[] {
+  const missing = [...new Set(weights)].filter(weight =>
+    !goals.some(goal => goal.metric === 'weight' && goal.direction === 'at-most' && goal.target === weight));
+  return [...goals, ...missing.map(target => ({ metric: 'weight', target, direction: 'at-most' } as const))];
+}

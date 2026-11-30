@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getDataset, requestDetails } from '../server/open-wearables.ts';
-import { clockHour, localDay, previous, validRange } from '../src/data.ts';
+import { clockHour, completedThrough, localDay, previous, sleepClockHours, validRange } from '../src/data.ts';
 import { csv } from '../src/exports.ts';
 import { query, oneDevice } from './fixtures.ts';
 
@@ -95,4 +95,33 @@ test('body series exposes only the requested metrics and chart fields', async ()
     { type: 'heart_rate', timestamp: records[0].timestamp, value: 80 },
   ]));
   assert.deepEqual(result.data.body, records);
+});
+
+test('local cut-over releases yesterday without DST folds re-opening it', () => {
+  const zone = 'Europe/Amsterdam';
+  const at = (time: string, cutoff?: string) => completedThrough(Date.parse(time), zone, cutoff);
+  assert.equal(at('2025-03-29T23:01:00Z'), '2025-03-29');
+  assert.equal(at('2025-03-30T00:30:00Z', '02:30'), '2025-03-28');
+  assert.equal(at('2025-03-30T01:00:00Z', '02:30'), '2025-03-29');
+  assert.equal(at('2025-10-26T00:20:00Z', '02:30'), '2025-10-24');
+  assert.equal(at('2025-10-26T01:10:00Z', '02:30'), '2025-10-25');
+  assert.throws(() => at('2025-03-30T00:30:00Z', '24:45'), /HH:MM/);
+});
+
+test('sleep uses the configured IANA offset on each end of a local DST night', () => {
+  const sleep = { ...oneDevice().sleep[0], start_time: '2025-03-29T22:00:00Z', end_time: '2025-03-30T05:00:00Z' };
+  assert.deepEqual(sleepClockHours(sleep, 'Europe/Amsterdam'), [23, 7]);
+  assert.deepEqual(sleepClockHours({ ...sleep, zone_offset: '+10:00' }, 'Europe/Amsterdam'), [8, 15]);
+});
+
+test('0.11 workout deduplication keeps the richer exact interval and ignores invalid end times', async () => {
+  const from = '2025-01-06T08:00:00Z';
+  const workout = { ...oneDevice().workouts[0], type: 'running', start_time: from };
+  const result = await getDataset(['workouts'], query, { ...connection, release011: true }, async () => page([
+    { ...workout, id: 'fixture-sparse', end_time: '2025-01-06T08:30:00Z', distance_meters: null, hr_zones: null },
+    { ...workout, id: 'fixture-rich', start_time: '2025-01-06T09:00:00+01:00', end_time: '2025-01-06T09:30:00+01:00' },
+    { ...workout, end_time: 'invalid', distance_meters: 1000 },
+    { ...workout, end_time: 'invalid', distance_meters: 2000 },
+  ]));
+  assert.deepEqual(result.data.workouts.map(row => row.distance_meters), [5000, 1000, 2000]);
 });

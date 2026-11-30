@@ -1,6 +1,7 @@
 <script lang="ts">
   import Badge from '$lib/components/ui/Badge.svelte';
   import { MICRO } from '$lib/components/ui/typography';
+  import { coverageText } from '../chart';
   import type { monthlySteps } from '../monthly-steps';
 
   let { months }: { months: ReturnType<typeof monthlySteps> } = $props();
@@ -20,7 +21,8 @@
           <th scope="row" class="py-2 pr-3 font-medium">{row.month}
             {#if row.partial}<Badge>Partial</Badge><span class="block {MICRO}">Through {row.through}</span>{/if}
           </th>
-          <td>{fmt(row.avg)}</td><td>{row.count}</td><td>{fmt(row.priorAvg)}</td>
+          <td>{fmt(row.avg)}</td><td>{coverageText({ label: '', observed: row.count, days: row.days, mean: true })}</td>
+          <td>{fmt(row.priorAvg)}<span class="block {MICRO}">{coverageText({ label: '', observed: row.priorCount, days: row.priorDays, mean: true })}</span></td>
           <td>{row.change !== null && row.change > 0 ? '+' : ''}{fmt(row.change, 1)}{row.change === null ? '' : '%'}</td>
         </tr>
       {/each}

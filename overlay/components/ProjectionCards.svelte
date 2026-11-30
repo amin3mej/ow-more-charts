@@ -13,19 +13,19 @@
   import TextField from '$lib/components/ui/TextField.svelte';
   import { MICRO } from '$lib/components/ui/typography';
   import { showDecimal } from '$lib/utils/format';
-  import type { Data, Query } from '../data';
-  import { isGoal, projectionMetrics, type Goal, type ProjectionMetric } from '../personal-config';
+  import { completedEnd, type Data, type Query } from '../data';
+  import { includeWeightGoals, isGoal, projectionMetrics, type Goal, type ProjectionMetric } from '../personal-config';
   import { fitProjection, metricDetails, metricReadings, projectionPlot, type FitWindow } from '../projections';
   import ChartCard from './ChartCard.svelte';
 
-  let { dataset, query, goals, scope }: { dataset: Data; query: Query; goals: Goal[]; scope: string } = $props();
+  let { dataset, query, goals, weights, scope }: { dataset: Data; query: Query; goals: Goal[]; weights: number[]; scope: string } = $props();
   const windows = [4, 8, 12].map(value => ({ value: String(value), label: value + ' weeks' }));
   const metrics = projectionMetrics.map(value => ({ value, label: metricDetails[value][0] }));
   const directions = [{ value: 'at-most', label: 'At most' }, { value: 'at-least', label: 'At least' }];
-  const key = $derived('ow-more-charts.goals.v1:' + scope);
-  const asOf = $derived(query.today && query.today < query.to ? query.today : query.to);
+  const key = $derived('ow-more-charts.goals.v2:' + scope);
+  const asOf = $derived(completedEnd(query));
   let stored = $state<Goal[]>();
-  const active = $derived(stored ?? goals);
+  const active = $derived(stored ?? includeWeightGoals(goals, weights));
   let window = $state<FitWindow>(8);
   let open = $state(false);
   let index = $state(-1);
@@ -35,10 +35,16 @@
   let direction = $state<Goal['direction']>('at-most');
   let error = $state('');
 
+  function readGoals(key: string) {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return Array.isArray(saved) && saved.every(isGoal) ? saved : undefined;
+  }
+
   $effect(() => {
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
-      stored = Array.isArray(saved) && saved.every(isGoal) ? saved : undefined;
+      const saved = readGoals(key);
+      const legacy = saved ? undefined : readGoals('ow-more-charts.goals.v1:' + scope);
+      stored = saved ?? (legacy ? includeWeightGoals(legacy, weights) : undefined);
     } catch {
       stored = undefined;
     }
@@ -100,6 +106,7 @@
 
 {#each active as goal, position (position)}
   {@const series = metricReadings(goal.metric, dataset, { ...query, to: asOf })}
+  {@const latest = series.rows.reduce<(typeof series.rows)[number] | undefined>((latest, row) => !latest || row.date >= latest.date ? row : latest, undefined)}
   {@const fit = fitProjection(series.rows, asOf, goal, window)}
   {@const plot = projectionPlot(series.rows, asOf, goal, series.unit, fit, window)}
   {@const description = (goal.direction === 'at-most' ? 'At most ' : 'At least ') + showDecimal(goal.target, 2) +
@@ -108,6 +115,10 @@
     <Button variant="outline" size="sm" aria-label={'Edit ' + series.label + ' goal'} onclick={() => edit(position)}>Edit goal</Button>
   {/snippet}
   <Card title={series.label + ' goal'} {description} action={editGoal} bodyClass="flex flex-col gap-3">
+    <p class={MICRO}>
+      {latest ? 'Current ' + showDecimal(latest.value, 2) + ' ' + series.unit + ' on ' + latest.date + '.' : 'No current reading.'}
+      Confidence · {fit ? (fit.sparse ? 'Low' : 'Moderate') : 'Insufficient data'}.
+    </p>
     {#if fit}
       {#if fit.reached}
         <div><Badge tone="success">Latest reading meets goal</Badge></div>
@@ -128,11 +139,10 @@
           ...(goal.by ? [{ label: 'Rate needed', value: fit.needed === null ? 'Deadline reached' : showDecimal(fit.needed, 2) }] : []),
         ] },
       ]} />
-      <p class={MICRO}>Latest {showDecimal(fit.latest.value, 2)} {series.unit} on {fit.latest.date}.
-        {fit.sampleWeeks} of {window} weeks have readings.
+      <p class={MICRO}>{fit.sampleWeeks} weeks with readings in the {window}-week window.
         {fit.sparse ? 'Sparse coverage makes the estimate less reliable. ' : ''}The range is an estimate based on observed variability.</p>
     {:else}
-      <EmptyState title="Insufficient readings for a projection" description="The selected fit needs three weeks with readings spanning at least two weeks." />
+      <EmptyState title="Insufficient readings for a projection" description="Weekly rate and estimated date require three weeks with readings spanning at least two weeks." />
     {/if}
     {#if !plot.missing.length}
       <ChartCard chart={{ id: 'projection-' + position, title: window + '-week trend',

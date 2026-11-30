@@ -1,4 +1,4 @@
-import { mean, windowValues, type Chart, type Plot } from '../chart.ts';
+import { dayCoverage, mean, windowCoverage, windowValues, type Chart, type Plot } from '../chart.ts';
 import { bodyDay, dates, shift } from '../data.ts';
 import { baseline } from '../training.ts';
 
@@ -19,7 +19,10 @@ export default {
       : last.values[0]! < last.values[1]! ? { tone: 'red', text: 'Recent SDNN is below the baseline band' }
       : last.values[0]! > last.values[2]! ? { tone: 'amber', text: 'Recent SDNN is above the baseline band' }
       : { tone: 'green', text: 'Recent SDNN is within the baseline band' };
-    return { unit: 'ms', names: ['7-day SDNN mean', 'Baseline low', 'Baseline high'],
+    const coverage = [dayCoverage('SDNN readings', dates(query), values)];
+    if (last) coverage.push(windowCoverage('Latest 7-day mean', values, last.label, 7),
+      windowCoverage('Latest baseline', values, shift(last.label, -7), 28));
+    return { unit: 'ms', coverage, names: ['7-day SDNN mean', 'Baseline low', 'Baseline high'],
       band: [1, 2], rows, status, missing: rows.some(row => row.values[0] !== null) ? [] : ['At least three SDNN readings in a seven-day window'] };
   },
 } satisfies Chart;

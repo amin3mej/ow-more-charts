@@ -25,6 +25,10 @@ export const GET: RequestHandler = async ({ params, locals, url, setHeaders }) =
     base: env.API_URL || publicEnv.VITE_API_URL || 'http://localhost:8000',
     userId: params.id, bearer, release011: true,
   });
-  if (selected.includes('gym') && env.CHARTS_PERSONAL_USER_ID === params.id) await attachGym(dataset, query, env.CHARTS_HEVY_FILE);
+  if (selected.includes('gym') && env.CHARTS_PERSONAL_USER_ID === params.id) {
+    await attachGym(dataset, query, {
+      file: env.CHARTS_HEVY_FILE, apiEnabled: env.CHARTS_HEVY_API_ENABLED === 'true', apiKey: env.CHARTS_HEVY_API_KEY,
+    });
+  }
   return json(dataset);
 };

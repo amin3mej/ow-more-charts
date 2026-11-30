@@ -6,7 +6,7 @@
   import { MICRO } from '$lib/components/ui/typography';
   import Heatmap from '$lib/components/summary/Heatmap.svelte';
   import type { DataTimeline } from '$lib/summary/types';
-  import { dailyStats, type Chart, type Plot } from '../chart';
+  import { coverageText, dailyStats, type Chart, type Plot } from '../chart';
   import type { Query } from '../data';
   import { exportCsv } from '../exports';
   import type { monthlySteps } from '../monthly-steps';
@@ -20,6 +20,9 @@
   } = $props();
   const hasValues = (variant?: Plot) => !!variant?.rows.some(row => row.values.some(value => value !== null));
   const selected = $derived(hasValues(plot) ? plot : hasValues(before) ? before : undefined);
+  const tableOnly = $derived(Boolean(plot.table));
+  const coverageCaptions = $derived((plot.coverage ?? []).map(coverageText));
+  const previousCoverage = $derived((before?.coverage ?? []).map(entry => 'Previous ' + coverageText(entry)));
   const stats = $derived(chart.showStats ? dailyStats(plot) : undefined);
   const tone = { green: 'success', amber: 'warning', red: 'danger', neutral: 'neutral' } as const;
   const stateText = { green: 'On track', amber: 'Review', red: 'Threshold crossed', neutral: 'Insufficient data' };
@@ -50,7 +53,7 @@
 <div data-chart={chart.id} class="min-w-0">
   {#snippet actions()}
     <div class="flex gap-1">
-      {#if selected}
+      {#if selected && !tableOnly}
         <Button variant="outline" size="sm" aria-label={'Export ' + chart.title + ' as PNG'} onclick={download}>PNG</Button>
       {/if}
       <Button variant="outline" size="sm" aria-label={'Export ' + chart.title + ' as CSV'}
@@ -73,7 +76,37 @@
         {/each}
       </dl>
     {/if}
-    {#if selected}
+    {#each plot.notes ?? [] as note}<p class={MICRO}>{note}</p>{/each}
+    {#each [coverageCaptions, previousCoverage] as entries}
+      {#if entries.length > 8}
+        <details class={MICRO}>
+          <summary>Recorded days by group{entries.some(item => item.includes('sparse mean')) ? ' · includes sparse means' : ''}</summary>
+          <p>{entries.join(' / ')}</p>
+        </details>
+      {:else if entries.length}
+        <p class={MICRO}>{entries.join(' / ')}</p>
+      {/if}
+    {/each}
+    {#if selected && tableOnly}
+      {#each [plot, before] as variant, index}
+        {#if variant?.table?.rows.length}
+          {#if index > 0}<p class={MICRO}>Previous period</p>{/if}
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums" aria-label={chart.title}>
+              <thead class="text-muted-foreground"><tr>
+                {#each variant.table.columns as column}<th scope="col" class="py-2 pr-3">{column}</th>{/each}
+              </tr></thead>
+              <tbody>{#each variant.table.rows as row}
+                <tr class="border-t border-border">
+                  <th scope="row" class="py-2 pr-3 font-medium">{row[0]}</th>
+                  {#each row.slice(1) as cell}<td class="pr-3">{cell}</td>{/each}
+                </tr>
+              {/each}</tbody>
+            </table>
+          </div>
+        {/if}
+      {/each}
+    {:else if selected}
       {#if plot.missing.length && !errors.length}<p class={MICRO}>Missing in selected period · {plot.missing.join(', ')}</p>{/if}
       {#if selected === before}<p class={MICRO}>Previous period</p>{/if}
       <div class="flex min-w-0 flex-col gap-2" bind:this={frame}>

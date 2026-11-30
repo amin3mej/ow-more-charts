@@ -4,7 +4,7 @@ export const dayMs = 86_400_000;
 export const kinds = ['activity', 'recovery', 'sleep', 'workouts', 'body', 'gym'] as const;
 export type Kind = typeof kinds[number];
 export type Range = { from: string; to: string };
-export type Query = Range & { zone: string; today?: string; personal?: PersonalConfig };
+export type Query = Range & { zone: string; today?: string; completeThrough?: string; personal?: PersonalConfig };
 export type Maybe = number | null;
 
 export interface Activity {
@@ -12,6 +12,7 @@ export interface Activity {
   steps: Maybe;
   active_minutes: Maybe;
   active_calories_kcal: Maybe;
+  intensity_minutes?: { moderate: Maybe; vigorous: Maybe } | null;
 }
 export interface Recovery {
   date: string;
@@ -108,6 +109,31 @@ export function localDay(timestamp: string | number, zone: string) {
   return formatter.format(typeof timestamp === 'number' ? timestamp : Date.parse(timestamp));
 }
 
+// Today stays provisional. A cut-over after midnight also gives yesterday time to sync.
+export function completedThrough(now: number, zone: string, cutover = '00:00') {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutover)) throw new Error('CHARTS_DAY_CUTOVER must be HH:MM.');
+  const day = localDay(now, zone);
+  if (cutover === '00:00') return shift(day, -1);
+  const [hour, minute] = cutover.split(':').map(Number);
+  const cutoffHour = hour + minute / 60;
+  const hourAt = (at: number) => clockHour(new Date(at).toISOString(), null, zone)!;
+  const localMinute = (at: number) => Date.parse(localDay(at, zone)) + Math.round(hourAt(at) * 60) * 60_000;
+  const nominal = Date.parse(day + 'T' + cutover + ':00Z');
+  const offsets = [-6, 0, 6].map(hours => {
+    const at = Math.floor(now / 60_000) * 60_000 + hours * 3_600_000;
+    return localMinute(at) - at;
+  });
+  const candidates = offsets.map(offset => nominal - offset).filter(at => localMinute(at) === nominal);
+  // Repeated wall times use their first occurrence. Skipped times close when the clock passes them.
+  const complete = candidates.length ? now >= Math.min(...candidates) : hourAt(now) >= cutoffHour;
+  return shift(day, complete ? -1 : -2);
+}
+
+export function completedEnd(query: Query) {
+  const limit = query.completeThrough ?? (query.today ? shift(query.today, -1) : query.to);
+  return limit < query.to ? limit : query.to;
+}
+
 function offsetMinutes(offset: string | null | undefined) {
   const parts = /^([+-])(\d\d):?(\d\d)$/.exec(offset ?? '');
   if (!parts) return undefined;
@@ -132,4 +158,12 @@ export function clockHour(timestamp: string | null, offset: string | null, zone:
   }).format(Date.parse(timestamp));
   const [hours, minutes] = time.split(':').map(Number);
   return hours + minutes / 60;
+}
+
+export function sleepClockHours(row: Sleep, zone: string): [Maybe, Maybe] {
+  const inZone = [clockHour(row.start_time, null, zone), clockHour(row.end_time, null, zone)] as const;
+  if (!row.zone_offset) return [...inZone];
+  const recorded = [clockHour(row.start_time, row.zone_offset, zone), clockHour(row.end_time, row.zone_offset, zone)] as const;
+  // The summary exposes one offset. If an endpoint agrees, use the IANA zone for DST.
+  return recorded.some((hour, index) => hour !== null && hour === inZone[index]) ? [...inZone] : [...recorded];
 }

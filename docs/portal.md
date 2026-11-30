@@ -60,3 +60,17 @@ PORTAL_SCREENSHOTS=docs/screenshots PORTAL_REFERENCES=/tmp/ow-more-charts-refere
 ```
 
 Use `BUN_BIN` and `CHROME_BIN` to point to existing installations when needed. The fixture suite checks the body charts, onboarding into the real tab, the On track status cards, the optional Hevy file, all three projection windows, and the partial-month table. Captures use the portal theme cookie and include light and dark at desktop width and 390 px.
+
+## Combined Compose install
+
+For a running stock 0.11.0 Compose project and a local [My scores checkout](https://github.com/amin3mej/ow-personal-scores) with its `portal/apply.py` and `portal/compose.yml`, run this from the More Charts checkout.
+
+```sh
+./scripts/install-combined.sh /path/to/open-wearables /path/to/ow-personal-scores
+```
+
+Use the existing Compose project name and put the public `VITE_API_URL` in the stock project's private `frontend/.env`. The script stages the pinned source, copies `frontend/.env` into it, and applies My scores followed by More Charts. The upstream `.dockerignore` excludes the private env file from the build context. The installer passes only `VITE_API_URL` as a build argument and bakes it as the combined frontend image's default. Compose runtime environment settings can override it. The stock `API_URL` still handles the frontend server's internal backend connection. Treat `VITE_API_URL` as public because clients and the image can see it.
+
+The command needs Docker Compose, a running Docker daemon, curl and tar. It uses Node and Python containers for the apply steps. The charts apply command accepts `--skip-install`, so a bare Node container can finish without Bun. The stock Bun Dockerfile installs dependencies during the image build. The installer builds and starts the My scores sidecar and replaces the frontend in the existing project. The existing app and database stay running. An optional third argument is a local Compose override for private mounts or environment variables. You can also set `OW_PERSONAL_SCORES_CONFIG` to the absolute path to your private scorer config.
+
+After install, open a user and check **Body → More Charts → My scores → Scores**. To return to the stock frontend, run the original Compose setup with the previous frontend image.

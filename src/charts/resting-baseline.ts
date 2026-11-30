@@ -1,4 +1,4 @@
-import { number, windowValues, type Chart, type Plot } from '../chart.ts';
+import { dayCoverage, number, windowCoverage, windowValues, type Chart, type Plot } from '../chart.ts';
 import { dates, shift } from '../data.ts';
 import { baseline, settings } from '../training.ts';
 
@@ -19,7 +19,9 @@ export default {
     const status: Plot['status'] = !last || last.values[3] === null ? { tone: 'neutral', text: 'Needs resting HR and at least seven prior readings' }
       : last.values[3] === 1 ? { tone: 'red', text: 'Latest resting HR reached the rise threshold' }
       : { tone: 'green', text: 'Latest resting HR was below the rise threshold' };
-    return { unit: 'bpm', names: ['Resting HR', '28-day mean', 'Rise threshold', 'Flag (1=yes)'],
+    const coverage = [dayCoverage('Resting HR', dates(query), values)];
+    if (last) coverage.push(windowCoverage('Latest reading’s baseline', values, shift(last.label, -1), 28));
+    return { unit: 'bpm', coverage, names: ['Resting HR', '28-day mean', 'Rise threshold', 'Flag (1=yes)'],
       hiddenColumns: [3], rows, status, missing: last ? [] : ['Daily resting heart rate'] };
   },
 } satisfies Chart;

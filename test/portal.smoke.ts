@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { demoDataset, demoEnd, demoPersonal } from '../src/demo.ts';
-import { shift } from '../src/data.ts';
+import { localDay, shift } from '../src/data.ts';
 
 test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtures', { timeout: 45000 }, async t => {
   const root = process.env.OW_PORTAL_ROOT;
@@ -21,7 +21,13 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   const temp = await mkdtemp(join(tmpdir(), 'ow-more-charts-test-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const fixture = demoDataset({ from: shift(demoEnd, -89), to: demoEnd, zone: 'UTC' }).data;
-  await writeFile(join(temp, 'personal.json'), JSON.stringify(demoPersonal));
+  const personalFile = join(temp, 'personal.json');
+  await writeFile(personalFile, JSON.stringify({ ...demoPersonal, sleepNeedHours: 8 }));
+  const today = localDay(Date.now(), 'UTC');
+  fixture.activity.push(
+    { date: shift(today, -1), steps: 1234, active_minutes: 10, active_calories_kcal: null },
+    { date: today, steps: 12, active_minutes: 1, active_calories_kcal: null },
+  );
   await writeFile(join(temp, 'gym.json'), JSON.stringify(fixture.gym));
 
   async function port() {
@@ -126,8 +132,9 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   const portal = spawn(bun, ['build/index.js'], {
     cwd: frontend, env: { ...process.env, HOST: '127.0.0.1', PORT: String(portalPort), ORIGIN: origin,
       API_URL: 'http://127.0.0.1:' + address.port, VITE_API_URL: 'http://127.0.0.1:' + address.port,
-      CHARTS_PERSONAL_USER_ID: user.id, CHARTS_PERSONAL_CONFIG: join(temp, 'personal.json'),
-      CHARTS_HEVY_FILE: join(temp, 'gym.json'), CHARTS_TIME_ZONE: 'UTC', OW_E2E: '1',
+      CHARTS_PERSONAL_USER_ID: user.id, CHARTS_PERSONAL_CONFIG: personalFile,
+      CHARTS_HEVY_FILE: join(temp, 'gym.json'), CHARTS_HEVY_API_ENABLED: 'false', CHARTS_TIME_ZONE: 'UTC',
+      CHARTS_DAY_CUTOVER: '00:00', OW_E2E: '1', OW_PERSONAL_SCORES_URL: 'http://127.0.0.1:' + address.port,
     },
     stdio: 'inherit',
   });
@@ -162,7 +169,13 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   const myScoresTab = names.findIndex(name => name.trim() === 'My scores');
   assert.equal(names[bodyTab + 1].trim(), 'More Charts');
   assert.ok(scoresTab > bodyTab + 1);
-  if (myScoresTab !== -1) assert.ok(myScoresTab > bodyTab + 1 && myScoresTab < scoresTab);
+  if (myScoresTab !== -1) {
+    assert.equal(myScoresTab, bodyTab + 2);
+    assert.ok(myScoresTab < scoresTab);
+    await tabs.getByRole('link', { name: 'My scores', exact: true }).click();
+    await page.waitForURL(url => url.pathname === prefix + '/my-scores');
+    await tabs.getByRole('link', { name: 'My scores', exact: true }).waitFor();
+  }
   await more.click();
   await page.waitForURL(url => url.pathname === endpoint);
   await page.getByRole('heading', { name: 'Body trends' }).waitFor();
@@ -193,15 +206,22 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
     'weight-goals', 'body-fat', 'training-load', 'pre-run-sleep', 'race-predictions',
     'gym-consistency', 'gym-top-set', 'vo2-max',
   ]);
-  await page.getByRole('link', { name: 'Projections', exact: true }).click();
-  await page.getByRole('heading', { name: 'Weight goal' }).waitFor();
-  await page.getByText('Estimated date', { exact: true }).waitFor();
+  await writeFile(personalFile, JSON.stringify({ ...demoPersonal, maxHrBpm: null }));
+  await page.reload();
+  await page.locator('[data-chart="training-load"]').getByText('Configured max HR', { exact: false }).first().waitFor();
+  await writeFile(personalFile, JSON.stringify({ ...demoPersonal, sleepNeedHours: 8 }));
+  await page.reload();
+
+  await page.getByRole('link', { name: 'Goals', exact: true }).click();
+  await page.getByRole('heading', { name: 'Weight goal' }).first().waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Weight goal' }).count(), 3);
+  await page.getByText('Estimated date', { exact: true }).first().waitFor();
   const fitWindow = page.getByRole('group', { name: 'Projection window' });
   assert.equal(await fitWindow.getByRole('button', { name: '8 weeks' }).getAttribute('aria-pressed'), 'true');
   await fitWindow.getByRole('button', { name: '4 weeks' }).click();
-  await page.getByRole('heading', { name: '4-week trend' }).waitFor();
+  await page.getByRole('heading', { name: '4-week trend' }).first().waitFor();
   await fitWindow.getByRole('button', { name: '12 weeks' }).click();
-  await page.getByRole('heading', { name: '12-week trend' }).waitFor();
+  await page.getByRole('heading', { name: '12-week trend' }).first().waitFor();
   await page.getByRole('button', { name: 'Add goal' }).click();
   const goal = page.getByRole('dialog', { name: 'Add goal' });
   await goal.getByLabel('Metric', { exact: true }).selectOption('body_fat_percentage');
@@ -229,6 +249,14 @@ test('native More Charts tab on Open Wearables 0.11.0 with synthetic HTTP fixtur
   await page.getByRole('heading', { name: 'Body fat goal' }).waitFor();
   await page.getByRole('navigation', { name: 'Chart views' }).getByRole('link', { name: 'Activity', exact: true }).click();
   await page.getByRole('table', { name: 'Monthly steps' }).getByText('Partial').waitFor();
+  await page.getByRole('link', { name: 'Patterns', exact: true }).click();
+  await page.getByRole('table', { name: 'Month in review' }).getByText('Weight change (kg)').waitFor();
+  await page.getByRole('table', { name: 'Best and worst step days' }).getByText('Highest', { exact: true }).first().waitFor();
+  await page.goto(origin + endpoint + '?from=' + shift(today, -1) + '&to=' + today + '&view=activity');
+  const steps = page.locator('[data-chart="steps"]');
+  await steps.getByText('Today so far · 12 steps.', { exact: true }).waitFor();
+  await steps.getByText('Steps · 1 of 1 days', { exact: false }).waitFor();
+  assert.equal(await steps.locator('svg line[opacity="0.45"]').count(), 1);
   const refs = process.env.PORTAL_REFERENCES;
   if (refs) await mkdir(refs, { recursive: true });
   if (screenshotDir || refs) {

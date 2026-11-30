@@ -1,5 +1,5 @@
 import { daily, type Chart } from '../chart.ts';
-import { clockHour } from '../data.ts';
+import { sleepClockHours } from '../data.ts';
 
 export default {
   id: 'sleep-clock',
@@ -11,10 +11,14 @@ export default {
   transform(data, query) {
     const overnightHour = (hour: number | null) => hour !== null && hour < 18 ? hour + 24 : hour;
     return {
-      ...daily(data.sleep, query, [
-        { label: 'Bedtime', read: row => overnightHour(clockHour(row.start_time, row.zone_offset, query.zone)) },
-        { label: 'Wake time', read: row => overnightHour(clockHour(row.end_time, row.zone_offset, query.zone)) },
+      ...daily(data.sleep.map(row => {
+        const [bed, wake] = sleepClockHours(row, query.zone);
+        return { date: row.date, bed: overnightHour(bed), wake: overnightHour(wake) };
+      }), query, [
+        { label: 'Bedtime', read: row => row.bed },
+        { label: 'Wake time', read: row => row.wake },
       ], 'local time'),
+      pointColumns: [0, 1],
       clock: true,
     };
   },

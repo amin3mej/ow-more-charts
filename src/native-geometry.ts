@@ -16,7 +16,7 @@ export function nativeGeometry(plot: Plot, previous?: Plot) {
   const x = (row: Row, i: number) => scatter ? row.values[0]! : chronological ? atDate(row.label) : i;
   const series: Line[] = [];
   const detail = {
-    segments: {} as Record<string, Point[][]>, markers: [] as string[], dashed: [] as string[],
+    segments: {} as Record<string, Point[][]>, markers: [] as string[], dashed: [] as string[], muted: [] as string[],
     flag: [] as Point[], band: [] as { low: Point[]; high: Point[] }[],
   };
 
@@ -48,8 +48,10 @@ export function nativeGeometry(plot: Plot, previous?: Plot) {
 
   for (const [column, name] of plot.names.entries()) {
     if (plot.hiddenColumns?.includes(column) || plot.band?.includes(column) || (scatter && column === 0)) continue;
-    const point = scatter || Boolean(plot.pointColumns?.includes(column));
-    build(plot.rows, column, name, name, point);
+    const provisional = plot.provisionalColumn === column;
+    const point = scatter || provisional || Boolean(plot.pointColumns?.includes(column));
+    if (provisional) detail.muted.push(name);
+    build(plot.rows, column, provisional ? plot.names[0] : name, name, point);
     const previousColumn = previous?.names.indexOf(name) ?? -1;
     if (previous && previousColumn >= 0) {
       const prior = plot.categorical ? labels.map(label =>

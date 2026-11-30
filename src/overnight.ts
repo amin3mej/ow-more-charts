@@ -1,4 +1,4 @@
-import { number, windowValues, type Plot } from './chart.ts';
+import { dayCoverage, number, windowCoverage, windowValues, type Plot } from './chart.ts';
 import { dates, shift, type Data, type Query, type Sleep } from './data.ts';
 import { baseline } from './training.ts';
 
@@ -12,6 +12,8 @@ export function overnight(data: Data, query: Query, field: keyof Sleep, name: st
     return { label, values: [value, ref?.avg ?? null, threshold, flagged === null ? null : Number(flagged)] };
   });
   const last = rows.filter(row => row.values[0] !== null).at(-1);
-  return { unit, names: [name, '28-night mean', 'Deviation threshold', 'Flag (1=yes)'], hiddenColumns: [3],
+  const coverage = [dayCoverage(name, dates(query), values)];
+  if (last) coverage.push(windowCoverage('Latest reading’s baseline', values, shift(last.label, -1), 28));
+  return { unit, coverage, names: [name, '28-night mean', 'Deviation threshold', 'Flag (1=yes)'], hiddenColumns: [3],
     rows, missing: last ? [] : [name], status: last?.values[3] === 1 ? { tone: 'amber', text: 'Latest night crossed the configured deviation threshold' } : undefined };
 }

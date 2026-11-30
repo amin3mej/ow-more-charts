@@ -11,11 +11,12 @@ export default {
   fetch: ['activity'],
   lookback: 62,
   transform(data, query) {
-    const rows = monthlySteps(data, query).map(row => ({
+    const months = monthlySteps(data, query);
+    const rows = months.map(row => ({
       label: row.month, values: [row.avg, row.priorAvg, row.change, row.count],
     }));
     return { unit: 'steps/day', names: ['Mean daily steps', 'Prior comparable mean', 'MoM (%)', 'Recorded days'],
-      hiddenColumns: [2, 3], rows, zero: true,
+      hiddenColumns: [2, 3], rows, zero: true, coverage: [],
       missing: rows.some(row => row.values[0] !== null) ? [] : ['Daily steps'] };
   },
 } satisfies Chart;

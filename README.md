@@ -1,6 +1,6 @@
 # OW More Charts
 
-**More Charts** adds a native per-user tab to the self-hosted Open Wearables 0.11.0 developer portal, pinned to [183e8cc4](https://github.com/the-momentum/open-wearables/commit/183e8cc4). It reuses the portal's Svelte components, SVG charts, date filters, theme, typography, and developer session. Includes 45 charts, an **On track for the half marathon** view, monthly steps with a MoM table, and editable per-user goals with estimated crossing dates.
+**More Charts** adds a native per-user tab to the self-hosted Open Wearables 0.11.0 developer portal, pinned to [183e8cc4](https://github.com/the-momentum/open-wearables/commit/183e8cc4). It reuses the portal's Svelte components, SVG charts, date filters, theme, typography, and developer session. Includes 53 charts, an **On track for the half marathon** view, monthly steps with a MoM table, and a Goals view with editable per-user targets and estimated crossing dates.
 
 ## Install on Open Wearables 0.11.0
 
@@ -14,9 +14,11 @@ bun run build
 
 For the pinned source archive, add `--archive` to the apply command. Start the upstream frontend as usual. Select a user and click **More Charts** beside **Body**. The route is `/users/{id}/more-charts`. Installation adds one user-tab entry, an opt-in extension to the portal's line chart, and the add-on files. It leaves the original SvelteKit dependencies and Bun lockfile intact. [Native install, image, Compose, and combined overlays](docs/portal.md)
 
+For a stock Compose stack with My scores, use [the combined installer](docs/portal.md#combined-compose-install).
+
 ## Personal settings
 
-Copy [the generic example](config/personal.example.json) to an ignored local file and fill in the settings privately. On the **portal frontend** set `CHARTS_PERSONAL_USER_ID` to the intended user and `CHARTS_PERSONAL_CONFIG` to the file path. The native data route uses the existing developer session and the portal's backend URL. It requests the data of the user in the route. Set `CHARTS_TIME_ZONE` for workout weeks if UTC is unsuitable. [Configuration, formulas, and data limits](docs/personal-pack.md)
+Copy [the generic example](config/personal.example.json) to an ignored local file and fill in the settings privately. On the **portal frontend** set `CHARTS_PERSONAL_USER_ID` to the intended user and `CHARTS_PERSONAL_CONFIG` to the file path. The native data route uses the existing developer session and the portal's backend URL. It requests the data of the user in the route. Set `CHARTS_TIME_ZONE` for workout weeks and the completed-day cutoff. Set `CHARTS_DAY_CUTOVER` to delay yesterday’s inclusion until a local time after midnight. [Configuration, formulas, and data limits](docs/personal-pack.md)
 
 ## Synthetic portal screenshots
 

@@ -16,7 +16,7 @@
   import Activity from '@lucide/svelte/icons/activity';
   import { MICRO } from '$lib/components/ui/typography';
   import { withParams } from '$lib/utils/url';
-  import { dailyStats } from '$lib/ow-more-charts/chart';
+  import { dailyStats, runChart } from '$lib/ow-more-charts/chart';
   import { charts } from '$lib/ow-more-charts/registry';
   import { loadLayout, saveLayout, type Layout } from '$lib/ow-more-charts/layout';
   import { emptyData, kinds, previous, shift, type Dataset, type Kind, type Query } from '$lib/ow-more-charts/data';
@@ -26,20 +26,25 @@
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-  const views = ['Body', 'On track', 'Personal pack', 'Projections', 'All charts', 'Activity', 'Sleep', 'Recovery', 'Workouts', 'Patterns'];
+  const views = ['Body', 'On track', 'Personal pack', 'Goals', 'All charts', 'Activity', 'Sleep', 'Recovery', 'Workouts', 'Patterns'];
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
   const hrefFor = (changes: Record<string, string | null>) => withParams(page.url, changes);
-  const current = $derived(views.find(name => slug(name) === page.url.searchParams.get('view')) ?? views[0]);
+  const current = $derived(views.find(name => slug(name) === (page.url.searchParams.get('view') === 'projections' ? 'goals' : page.url.searchParams.get('view'))) ?? views[0]);
   const compare = $derived(page.url.searchParams.get('compare') === '1');
   const tabs = $derived(views.map(label => ({ label, href: hrefFor({ view: slug(label) }) })));
-  const query: Query = $derived({ ...data.range, zone: data.zone, today: data.today, personal: data.personal });
+  const query: Query = $derived({ ...data.range, zone: data.zone, today: data.today, completeThrough: data.completeThrough, personal: data.personal });
   const earlier = $derived(compare ? previous(data.range) : undefined);
   const heading = $derived(current === 'On track' ? 'On track for the half marathon'
-    : current === 'Personal pack' || current === 'Projections' ? current : current === 'All charts' ? 'All trends' : current + ' trends');
+    : current === 'Personal pack' || current === 'Goals' ? current : current === 'All charts' ? 'All trends' : current + ' trends');
   const chartById = new Map(charts.map(chart => [chart.id, chart]));
   let layout = $state<Layout>({ order: charts.map(chart => chart.id), hidden: [], theme: 'light' });
   let open = $state(false);
-  let dataset = $state<Dataset>();
+  let standard = $state<Dataset>();
+  let gymDataset = $state<Dataset>();
+  const dataset = $derived(standard && {
+    data: { ...standard.data, gym: gymDataset?.data.gym ?? [] },
+    errors: { ...standard.errors, ...gymDataset?.errors },
+  });
   let failure = $state(false);
   let retry = $state(0);
   let loaded = false;
@@ -65,11 +70,12 @@
     const start = earlier?.from ?? query.from;
     const end = query.to;
     void retry;
-    dataset = undefined;
+    standard = undefined;
     failure = false;
     const groups = new Map<number, Kind[]>();
     for (const kind of kinds) {
-      const lookback = Math.max(kind === 'gym' ? 0 : 84, ...charts.filter(chart => chart.fetch.includes(kind))
+      if (kind === 'gym') continue;
+      const lookback = Math.max(84, ...charts.filter(chart => chart.fetch.includes(kind))
         .map(chart => chart.lookback ?? 0));
       groups.set(lookback, [...(groups.get(lookback) ?? []), kind]);
     }
@@ -88,8 +94,26 @@
         if (part.errors[kind]) combined.errors[kind] = part.errors[kind];
       }
       for (const part of parts) for (const kind of part.group) merge(kind, part.response);
-      dataset = combined;
+      standard = combined;
     }).catch(() => { if (!controller.signal.aborted) failure = true; });
+    return () => controller.abort();
+  });
+
+  const includeGym = $derived(selected.some(chart => chart.fetch.includes('gym')));
+  $effect(() => {
+    gymDataset = undefined;
+    if (!includeGym) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ from: earlier?.from ?? query.from, to: query.to, kind: 'gym' });
+    void retry;
+    void fetch(data.endpoint + '?' + params, { signal: controller.signal }).then(response => {
+      if (!response.ok) throw new Error('Could not load gym data.');
+      return response.json() as Promise<Dataset>;
+    }).then(result => {
+      if (!controller.signal.aborted) gymDataset = result;
+    }).catch(() => {
+      if (!controller.signal.aborted) gymDataset = { data: emptyData(), errors: { gym: 'Could not load gym data.' } };
+    });
     return () => controller.abort();
   });
 
@@ -99,7 +123,7 @@
   ];
   const composition = $derived(names.map(item => {
     const chart = chartById.get(item.id);
-    const plot = dataset && chart?.transform(dataset.data, query);
+    const plot = dataset && chart && runChart(chart, dataset.data, query);
     const stats = plot && dailyStats(plot);
     return { ...item, value: stats ? stats.latest.value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ' + (plot?.unit ?? '') : '—',
       note: stats?.latest.day ?? (dataset?.errors.body ? 'Could not load' : 'No reading in this period') };
@@ -140,7 +164,7 @@
 
   <div class="flex items-center gap-2">
     <h2><Caption>{heading}</Caption></h2>
-    {#if current !== 'Projections'}<Badge>{selected.length} charts</Badge>{/if}
+    {#if current !== 'Goals'}<Badge>{selected.length} charts</Badge>{/if}
   </div>
   {#if current === 'On track'}
     <p class={MICRO}>Colours compare available readings with the configured thresholds. Each chart shows its own status.</p>
@@ -151,21 +175,25 @@
     </EmptyState></Card>
   {:else if !dataset}
     <Card><p role="status" class={MICRO}>Loading charts…</p></Card>
-  {:else if current === 'Projections'}
+  {:else if current === 'Goals'}
     {#key data.developer.id + ':' + data.user.id}
-      <ProjectionCards dataset={dataset.data} {query} goals={data.personal.targets} scope={data.developer.id + ':' + data.user.id} />
+      <ProjectionCards dataset={dataset.data} {query} goals={data.personal.targets} weights={data.personal.weightGoalsKg} scope={data.developer.id + ':' + data.user.id} />
     {/key}
   {:else if selected.length === 0}
     <Card><EmptyState title="No visible charts" description="Use Customize to show charts in this view." /></Card>
   {:else}
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
       {#each selected as chart (chart.id)}
-        {@const plot = chart.transform(dataset.data, query)}
-        {@const before = earlier ? chart.transform(dataset.data, { ...query, ...earlier }) : undefined}
+        {@const plot = runChart(chart, dataset.data, query)}
+        {@const before = earlier ? runChart(chart, dataset.data, { ...query, ...earlier }) : undefined}
         {@const errors = chart.fetch.flatMap(kind => dataset?.errors[kind] ? [dataset.errors[kind]!] : [])}
         <div class={chart.wide || chart.id === 'monthly-steps' ? 'min-w-0 lg:col-span-2' : 'min-w-0'}>
-          <ChartCard {chart} {plot} {before} {query} {errors}
-            months={chart.id === 'monthly-steps' ? monthlySteps(dataset.data, query) : undefined} />
+          {#if chart.fetch.includes('gym') && !gymDataset}
+            <Card title={chart.title}><p role="status" class={MICRO}>Loading gym data…</p></Card>
+          {:else}
+            <ChartCard {chart} {plot} {before} {query} {errors}
+              months={chart.id === 'monthly-steps' ? monthlySteps(dataset.data, query) : undefined} />
+          {/if}
         </div>
       {/each}
     </div>

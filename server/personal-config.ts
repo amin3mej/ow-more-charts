@@ -25,6 +25,7 @@ export function parsePersonal(input: unknown): PersonalConfig {
       !Array.isArray(config.resultDates) || !config.resultDates.every(date) ||
       !Array.isArray(config.weightGoalsKg) || !config.weightGoalsKg.every(positive) ||
       !Array.isArray(config.targets) || !config.targets.every(isGoal) ||
+      (config.sleepNeedHours !== null && (!positive(config.sleepNeedHours) || config.sleepNeedHours > 24)) ||
       !band(config.easyHrBpm) || !band(config.sleepHours) || !band(config.loadBand) ||
       (config.maxHrBpm !== null && (!positive(config.maxHrBpm) || config.maxHrBpm <= config.easyHrBpm[1])) ||
       ![config.longRunMinKm, config.weeklyRampLimit, config.driftLimit, config.steadyPaceTolerance,

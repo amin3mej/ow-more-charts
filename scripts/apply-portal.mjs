@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const overlay = fileURLToPath(new URL('../', import.meta.url));
 const pinned = '183e8cc4f6de897dbd288c93d49a691f2cf721ae';
-const [location, flag] = process.argv.slice(2);
-if (!location || (flag && flag !== '--archive')) {
-  throw new Error('Usage: node scripts/apply-portal.mjs OPEN_WEARABLES_ROOT [--archive]');
+const [location, ...flags] = process.argv.slice(2);
+if (!location || flags.some(flag => !['--archive', '--skip-install'].includes(flag))) {
+  throw new Error('Usage: node scripts/apply-portal.mjs OPEN_WEARABLES_ROOT [--archive] [--skip-install]');
 }
 const root = resolve(location);
 const frontend = join(root, 'frontend');
@@ -17,7 +17,7 @@ const packageFile = join(frontend, 'package.json');
 const tabs = await readFile(tabsFile, 'utf8');
 const pkg = JSON.parse(await readFile(packageFile, 'utf8'));
 if (pkg.version !== '0.11.0') throw new Error('Expected Open Wearables frontend 0.11.0.');
-if (!flag) {
+if (!flags.includes('--archive')) {
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
   if (revision.status !== 0 || revision.stdout.trim() !== pinned) {
     throw new Error(`Expected Open Wearables commit ${pinned}. Use --archive for the pinned source archive.`);
@@ -65,7 +65,9 @@ await extendLineChart(join(frontend, 'src/lib/components/charts/LineChart.svelte
 // Apply after other overlays anchored on Body so More Charts stays adjacent.
 const tabOrder = tabs.replace(tab + '\n', '').replace(body, '$&\n' + tab);
 if (tabOrder !== tabs) await writeFile(tabsFile, tabOrder);
-const install = spawnSync(process.env.BUN_BIN || 'bun', ['install', '--frozen-lockfile'], { cwd: frontend, stdio: 'inherit' });
-if (install.error || install.status !== 0) throw new Error('Bun install failed. Rerun the overlay after dependencies are available.');
+if (!flags.includes('--skip-install')) {
+  const install = spawnSync(process.env.BUN_BIN || 'bun', ['install', '--frozen-lockfile'], { cwd: frontend, stdio: 'inherit' });
+  if (install.error || install.status !== 0) throw new Error('Bun install failed. Rerun the overlay after dependencies are available.');
+}
 await cp(join(overlay, 'LICENSE'), join(frontend, 'static/ow-more-charts-licenses.txt'));
 console.log('More Charts overlay applied to the Open Wearables 0.11.0 frontend.');
